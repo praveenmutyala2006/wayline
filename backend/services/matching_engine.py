@@ -1,0 +1,272 @@
+from __future__ import annotations
+
+from typing import Optional
+from models.schemas import Journey, JourneyLeg, MatchedSegment, MatchResult
+from services.route_registry import find_corridor_overlap, normalize_location
+
+
+def _to_minutes(hhmm: str) -> int:
+    """Convert HH:MM string to minutes since midnight."""
+    parts = hhmm.strip().split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Invalid time format: {hhmm}")
+    hours, mins = int(parts[0]), int(parts[1])
+    return hours * 60 + mins
+
+
+def _to_hhmm(minutes: int) -> str:
+    """Convert minutes since midnight back to HH:MM."""
+    minutes = max(0, min(23 * 60 + 59, minutes))
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _compare_legs(
+    leg_a: JourneyLeg,
+    leg_b: JourneyLeg,
+    time_tolerance_minutes: int = 45,
+) -> Optional[MatchedSegment]:
+    """
+    Deterministically compare two individual journey legs.
+    Rules:
+    - Different transport modes are NEVER merged into a single shared leg.
+    - Exact serviceId match is preferred when both legs carry a serviceId.
+    - Otherwise, check curated corridor overlap in the same direction.
+    - Departure/arrival windows must overlap within time_tolerance_minutes.
+    """
+    if leg_a.mode != leg_b.mode:
+        return None
+
+    overlap_pair = find_corridor_overlap(
+        leg_a.mode,
+        leg_a.from_loc,
+        leg_a.to_loc,
+        leg_b.from_loc,
+        leg_b.to_loc,
+    )
+    if overlap_pair is None:
+        return None
+
+    shared_from_id, shared_to_id = overlap_pair
+    _, shared_from_name = normalize_location(shared_from_id)
+    _, shared_to_name = normalize_location(shared_to_id)
+
+    dep_a = _to_minutes(leg_a.departureTime)
+    arr_a = _to_minutes(leg_a.arrivalTime)
+    dep_b = _to_minutes(leg_b.departureTime)
+    arr_b = _to_minutes(leg_b.arrivalTime)
+
+    # Handle overnight legs gracefully
+    if arr_a < dep_a:
+        arr_a += 24 * 60
+    if arr_b < dep_b:
+        arr_b += 24 * 60
+
+    same_service = bool(
+        leg_a.serviceId
+        and leg_b.serviceId
+        and leg_a.serviceId.strip().upper() == leg_b.serviceId.strip().upper()
+    )
+
+    dep_diff = abs(dep_a - dep_b)
+    if not same_service and dep_diff > time_tolerance_minutes:
+        return None
+
+    # Check actual time interval overlap
+    overlap_start = max(dep_a, dep_b)
+    overlap_end = min(arr_a, arr_b)
+    if overlap_end <= overlap_start:
+        return None
+
+    reasons: list[str] = []
+    if same_service:
+        reasons.append(f"Same {leg_a.mode} service ({leg_a.serviceId}).")
+        match_type = "exact_service"
+    else:
+        reasons.append(f"Compatible {leg_a.mode} route corridor in the same direction.")
+        match_type = "route_corridor"
+
+    reasons.append("Compatible travel date and overlapping time window.")
+
+    a_from_id, _ = normalize_location(leg_a.from_loc)
+    a_to_id, _ = normalize_location(leg_a.to_loc)
+    b_from_id, _ = normalize_location(leg_b.from_loc)
+    b_to_id, _ = normalize_location(leg_b.to_loc)
+
+    if (a_from_id, a_to_id) != (b_from_id, b_to_id):
+        reasons.append(
+            f"Partial leg overlap: you share {shared_from_name} → {shared_to_name} even though leg endpoints differ."
+        )
+
+    return MatchedSegment(
+        **{
+            "from": shared_from_name,
+            "to": shared_to_name,
+            "mode": leg_a.mode,
+            "serviceId": leg_a.serviceId if same_service else None,
+            "overlapStart": _to_hhmm(overlap_start),
+            "overlapEnd": _to_hhmm(overlap_end),
+            "estimatedMinutes": overlap_end - overlap_start,
+            "matchType": match_type,
+            "reasons": reasons,
+        }
+    )
+
+
+def _find_transfer_hub_overlaps(
+    journey_a: Journey,
+    journey_b: Journey,
+    matched_legs_locations: set[str],
+    transfer_window_minutes: int = 90,
+) -> list[MatchedSegment]:
+    """
+    Identify shared intermediate transfer hubs where both travellers wait/transfer
+    at a similar time, even if they don't share the same onward vehicle.
+    """
+    hubs_a: dict[str, tuple[str, int]] = {}
+    for leg in journey_a.legs[:-1]:
+        loc_id, loc_name = normalize_location(leg.to_loc)
+        hubs_a[loc_id] = (loc_name, _to_minutes(leg.arrivalTime))
+
+    hubs_b: dict[str, tuple[str, int]] = {}
+    for leg in journey_b.legs[:-1]:
+        loc_id, loc_name = normalize_location(leg.to_loc)
+        hubs_b[loc_id] = (loc_name, _to_minutes(leg.arrivalTime))
+
+    transfer_matches: list[MatchedSegment] = []
+    for loc_id, (loc_name, arr_a) in hubs_a.items():
+        if loc_id in hubs_b and loc_id not in matched_legs_locations:
+            _, arr_b = hubs_b[loc_id]
+            if abs(arr_a - arr_b) <= transfer_window_minutes:
+                start_m = min(arr_a, arr_b)
+                end_m = max(arr_a, arr_b) + 30
+                transfer_matches.append(
+                    MatchedSegment(
+                        **{
+                            "from": loc_name,
+                            "to": loc_name,
+                            "mode": "auto",
+                            "serviceId": None,
+                            "overlapStart": _to_hhmm(start_m),
+                            "overlapEnd": _to_hhmm(end_m),
+                            "estimatedMinutes": 30,
+                            "matchType": "transfer_hub",
+                            "reasons": [
+                                f"Both travellers transfer through {loc_name} within {abs(arr_a - arr_b)} minutes.",
+                                "Useful for sharing local station tips, waiting areas, or onward autos.",
+                            ],
+                        }
+                    )
+                )
+    return transfer_matches
+
+
+def find_matches_for_journey(
+    target: Journey,
+    candidates: list[Journey],
+    time_tolerance_minutes: int = 45,
+) -> list[MatchResult]:
+    """
+    Deterministic, explainable partial-journey matching engine.
+    Compares `target` against `candidates` leg-by-leg on the same travelDate.
+    """
+    if target.status != "active":
+        return []
+
+    results: list[MatchResult] = []
+    for candidate in candidates:
+        if candidate.journeyId == target.journeyId:
+            continue
+        if candidate.userId == target.userId:
+            continue
+        if candidate.status != "active":
+            continue
+        if candidate.travelDate != target.travelDate:
+            continue
+
+        shared_segments: list[MatchedSegment] = []
+        covered_hubs: set[str] = set()
+
+        for leg_a in target.legs:
+            for leg_b in candidate.legs:
+                seg = _compare_legs(leg_a, leg_b, time_tolerance_minutes)
+                if seg is not None:
+                    shared_segments.append(seg)
+                    f_id, _ = normalize_location(seg.from_loc)
+                    t_id, _ = normalize_location(seg.to_loc)
+                    covered_hubs.add(f_id)
+                    covered_hubs.add(t_id)
+
+        transfer_hubs = _find_transfer_hub_overlaps(target, candidate, covered_hubs)
+        shared_segments.extend(transfer_hubs)
+
+        if not shared_segments:
+            continue
+
+        leg_summaries = [
+            f"{leg.from_loc} → {leg.to_loc} ({leg.mode.title()})"
+            for leg in candidate.legs
+        ]
+
+        primary = shared_segments[0]
+        if primary.matchType == "transfer_hub":
+            summary = f"Shared transfer at {primary.from_loc} around {primary.overlapStart}"
+        else:
+            summary = (
+                f"Share {primary.from_loc} → {primary.to_loc} by {primary.mode.title()}"
+                + (f" ({len(shared_segments)} overlapping segments)" if len(shared_segments) > 1 else "")
+            )
+
+        results.append(
+            MatchResult(
+                matchId=f"match_{target.journeyId}_{candidate.journeyId}",
+                otherJourneyId=candidate.journeyId,
+                otherUserId=candidate.userId,
+                otherTravellerName=candidate.travellerName,
+                otherTravellerTag=candidate.travellerTag,
+                otherOrigin=candidate.origin,
+                otherDestination=candidate.destination,
+                otherLegsSummary=leg_summaries,
+                sharedSegments=shared_segments,
+                overallSummary=summary,
+            )
+        )
+
+    # Rank exact_service matches and longer overlaps higher
+    results.sort(
+        key=lambda r: (
+            any(s.matchType == "exact_service" for s in r.sharedSegments),
+            sum(s.estimatedMinutes for s in r.sharedSegments),
+        ),
+        reverse=True,
+    )
+    return results
+
+
+def compute_transfer_layovers(journey: Journey) -> list[dict]:
+    """
+    Deterministically compute transfer hubs and available layover minutes
+    between consecutive legs of a multi-modal journey.
+    """
+    layovers: list[dict] = []
+    for idx in range(len(journey.legs) - 1):
+        current_leg = journey.legs[idx]
+        next_leg = journey.legs[idx + 1]
+        arr_min = _to_minutes(current_leg.arrivalTime)
+        dep_min = _to_minutes(next_leg.departureTime)
+        if dep_min < arr_min:
+            dep_min += 24 * 60
+        layover_mins = dep_min - arr_min
+        loc_id, loc_name = normalize_location(current_leg.to_loc)
+        layovers.append(
+            {
+                "locationId": loc_id,
+                "locationName": loc_name,
+                "arrivingMode": current_leg.mode,
+                "departingMode": next_leg.mode,
+                "arrivalTime": current_leg.arrivalTime,
+                "departureTime": next_leg.departureTime,
+                "layoverMinutes": layover_mins,
+            }
+        )
+    return layovers
+

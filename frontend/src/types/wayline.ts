@@ -1,0 +1,86 @@
+export type TransportMode = 'flight' | 'train' | 'bus' | 'auto' | 'cab';
+
+export type TipCategory =
+  | 'food'
+  | 'waiting'
+  | 'charging'
+  | 'restrooms'
+  | 'transport'
+  | 'transfer'
+  | 'shops'
+  | 'other';
+
+export interface JourneyLeg {
+  legId: string;
+  mode: TransportMode;
+  from: string;
+  to: string;
+  serviceId?: string | null;
+  departureTime: string;
+  arrivalTime: string;
+  intermediateStops?: string[];
+}
+
+export interface Journey {
+  journeyId: string;
+  userId: string;
+  travellerName: string;
+  travellerTag: string;
+  origin: string;
+  destination: string;
+  travelDate: string;
+  status: 'active' | 'cancelled';
+  legs: JourneyLeg[];
+}
+
+export interface MatchedSegment {
+  from: string;
+  to: string;
+  mode: TransportMode;
+  serviceId?: string | null;
+  overlapStart: string;
+  overlapEnd: string;
+  estimatedMinutes: number;
+  matchType: 'exact_service' | 'route_corridor' | 'transfer_hub';
+  reasons: string[];
+}
+
+export interface MatchResult {
+  matchId: string;
+  otherJourneyId: string;
+  otherUserId: string;
+  otherTravellerName: string;
+  otherTravellerTag: string;
+  otherOrigin: string;
+  otherDestination: string;
+  otherLegsSummary: string[];
+  sharedSegments: MatchedSegment[];
+  overallSummary: string;
+}
+
+export interface Connection {
+  connectionId: string;
+  requesterId: string;
+  requesterName: string;
+  receiverId: string;
+  receiverName: string;
+  journeyId: string;
+  targetJourneyId: string;
+  matchedSegment: MatchedSegment;
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+  createdAt: string;
+}
+
+export interface TravelTip {
+  tipId: string;
+  locationId: string;
+  locationName: string;
+  category: TipCategory;
+  title: string;
+  description: string;
+  authorId: string;
+  authorName: string;
+  lastObservedAt: string;
+  helpfulCount: number;
+  estimatedMinutesNeeded: number;
+}

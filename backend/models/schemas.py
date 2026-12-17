@@ -1,0 +1,118 @@
+from __future__ import annotations
+
+from typing import Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field
+
+TransportMode = Literal["flight", "train", "bus", "auto", "cab"]
+JourneyStatus = Literal["active", "cancelled"]
+ConnectionStatus = Literal["pending", "accepted", "declined", "withdrawn"]
+TipCategory = Literal[
+    "food",
+    "waiting",
+    "charging",
+    "restrooms",
+    "transport",
+    "transfer",
+    "shops",
+    "other",
+]
+
+
+class JourneyLeg(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    legId: str
+    mode: TransportMode
+    from_loc: str = Field(alias="from")
+    to_loc: str = Field(alias="to")
+    serviceId: Optional[str] = None
+    departureTime: str  # HH:MM (24h)
+    arrivalTime: str  # HH:MM (24h)
+    intermediateStops: list[str] = Field(default_factory=list)
+
+
+class JourneyCreate(BaseModel):
+    userId: str
+    travellerName: str
+    travellerTag: str = "Student Traveller"
+    origin: str
+    destination: str
+    travelDate: str  # YYYY-MM-DD
+    confirmAdult: bool = True
+    legs: list[JourneyLeg]
+
+
+class Journey(JourneyCreate):
+    journeyId: str
+    status: JourneyStatus = "active"
+
+
+class MatchedSegment(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_loc: str = Field(alias="from")
+    to_loc: str = Field(alias="to")
+    mode: TransportMode
+    serviceId: Optional[str] = None
+    overlapStart: str
+    overlapEnd: str
+    estimatedMinutes: int
+    matchType: Literal["exact_service", "route_corridor", "transfer_hub"]
+    reasons: list[str]
+
+
+class MatchResult(BaseModel):
+    matchId: str
+    otherJourneyId: str
+    otherUserId: str
+    otherTravellerName: str
+    otherTravellerTag: str
+    otherOrigin: str
+    otherDestination: str
+    otherLegsSummary: list[str]
+    sharedSegments: list[MatchedSegment]
+    overallSummary: str
+
+
+class ConnectionCreate(BaseModel):
+    requesterId: str
+    requesterName: str
+    receiverId: str
+    receiverName: str
+    journeyId: str
+    targetJourneyId: str
+    matchedSegment: dict
+
+
+class Connection(ConnectionCreate):
+    connectionId: str
+    status: ConnectionStatus = "pending"
+    createdAt: str
+
+
+class ConnectionUpdate(BaseModel):
+    status: Literal["accepted", "declined", "withdrawn"]
+
+
+class TravelTipCreate(BaseModel):
+    locationId: str
+    locationName: str
+    category: TipCategory
+    title: str
+    description: str
+    authorId: str
+    authorName: str
+    lastObservedAt: str
+    estimatedMinutesNeeded: int = 15
+
+
+class TravelTip(TravelTipCreate):
+    tipId: str
+    helpfulCount: int = 0
+
+
+class BlockCreate(BaseModel):
+    blockerId: str
+    blockedUserId: str
+    reason: str = ""
+

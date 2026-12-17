@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-serif: 'Newsreader', Georgia, serif;
+    --font-sans: 'Manrope', system-ui, sans-serif;
+    --font-mono: 'Geist Mono', monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --atlas-navy: #162032;
+    --alabaster: #f4f6f9;
+    --card: #ffffff;
+    --ink: #162032;
+    --muted: #526075;
+    --hairline: #dde3ec;
+    --emerald: #0d6e52;
+    --amber: #d97706;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--alabaster);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  .font-serif-display {
+    font-family: var(--font-serif);
+    letter-spacing: -0.025em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+button, a {
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.atlas-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: #c81e1e;
+  box-shadow: 0 0 0 1px rgba(200, 30, 30, 0.25);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #0d6e52;
+  outline-offset: 2px;
+}

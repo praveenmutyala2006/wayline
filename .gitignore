@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.db
+.pytest_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Env & AWS
+.env
+.env.local
+.aws-sam/
+samconfig.toml
+
+# OS
+.DS_Store
+Thumbs.db
