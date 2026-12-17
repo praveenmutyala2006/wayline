@@ -104,6 +104,7 @@ def cancel_journey(
 def get_journey_matches(
     journey_id: str,
     toleranceMinutes: int = Query(default=45, ge=5, le=180),
+    delayMinutes: int = Query(default=0, ge=0, le=180),
 ):
     db = get_store()
     target = db.get_journey(journey_id)
@@ -116,17 +117,21 @@ def get_journey_matches(
         target,
         candidates,
         time_tolerance_minutes=toleranceMinutes,
+        delay_minutes=delayMinutes,
     )
     return [m.model_dump(by_alias=True) for m in matches]
 
 
 @app.get("/journeys/{journey_id}/transfer-insights")
-def get_transfer_insights(journey_id: str):
+def get_transfer_insights(
+    journey_id: str,
+    delayMinutes: int = Query(default=0, ge=0, le=180),
+):
     db = get_store()
     target = db.get_journey(journey_id)
     if not target:
         raise HTTPException(status_code=404, detail="Journey not found")
-    layovers = compute_transfer_layovers(target)
+    layovers = compute_transfer_layovers(target, delay_minutes=delayMinutes)
     enriched = []
     for lay in layovers:
         tips = db.list_tips(

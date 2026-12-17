@@ -79,7 +79,7 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             target = db.get_journey(journey_id)
             if not target:
                 return _response(404, {"detail": "Journey not found"})
-            layovers = compute_transfer_layovers(target)
+            layovers = compute_transfer_layovers(target, delay_minutes=int(query.get("delayMinutes", 0)))
             enriched = []
             for lay in layovers:
                 tips = db.list_tips(
@@ -95,7 +95,8 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             if not target:
                 return _response(404, {"detail": "Journey not found"})
             tol = int(query.get("toleranceMinutes", 45))
-            matches = find_matches_for_journey(target, db.list_journeys(), tol)
+            delay = int(query.get("delayMinutes", 0))
+            matches = find_matches_for_journey(target, db.list_journeys(), tol, delay)
             return _response(200, [m.model_dump(by_alias=True) for m in matches])
 
         if path.startswith("/journeys/") and method in ("GET", "DELETE"):

@@ -45,6 +45,14 @@ export interface MatchedSegment {
   reasons: string[];
 }
 
+export interface RuleBreakdownItem {
+  key: string;
+  label: string;
+  score: number;
+  maxScore: number;
+  detail: string;
+}
+
 export interface MatchResult {
   matchId: string;
   otherJourneyId: string;
@@ -56,6 +64,9 @@ export interface MatchResult {
   otherLegsSummary: string[];
   sharedSegments: MatchedSegment[];
   overallSummary: string;
+  matchScore?: number;
+  rulesHash?: string;
+  ruleBreakdown?: RuleBreakdownItem[];
 }
 
 export interface Connection {
