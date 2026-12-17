@@ -10,6 +10,42 @@ import {
   ScrambleDecode,
 } from '../components/TextAnimations';
 
+const SAMPLE_SCOREBOARD = [
+  {
+    rank: '01',
+    best: true,
+    name: 'Ananya Nair',
+    route: 'Hyderabad → Kochi → Oachira',
+    score: 85,
+    legs: '2 of 3',
+    gap: '0m gap',
+    overlap: '265m',
+    note: 'Shares Flight 6E-642 (HYD → COK) and Train 16305-ERS (COK → KYJ) before diverging to Oachira.',
+  },
+  {
+    rank: '02',
+    best: false,
+    name: 'Rohan Menon',
+    route: 'Bengaluru → Kochi → Kollam',
+    score: 70,
+    legs: '1 of 3',
+    gap: '10m gap',
+    overlap: '150m',
+    note: 'Boards the same onward train 16305-ERS at Kochi (COK → KYJ) despite starting in Bengaluru.',
+  },
+  {
+    rank: '03',
+    best: false,
+    name: 'Meera Krishnan',
+    route: 'Hyderabad → Kochi → Alappuzha',
+    score: 70,
+    legs: '1 of 3',
+    gap: '0m gap',
+    overlap: '115m',
+    note: 'Shares Flight 6E-642 (HYD → COK) and transfers through Kochi within your 125m layover window.',
+  },
+];
+
 interface LandingPageProps {
   motionPaused: boolean;
 }
@@ -90,6 +126,103 @@ export const LandingPage: React.FC<LandingPageProps> = ({ motionPaused }) => {
 
       {/* Scroll-Driven Partial-Overlap Story */}
       <ScrollytellingSection />
+
+      {/* Ranked Traveller Scoreboard Ledger */}
+      <section className="mx-auto max-w-6xl border-t border-[#DDE3EC] px-4 py-16 sm:px-6">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#526075]">
+              02 / Ranked scoreboard
+            </p>
+            <h2 className="mt-2 font-serif-display text-3xl font-medium text-[#162032]">
+              Why Ananya ranks first, and why Rohan still matters
+            </h2>
+          </div>
+          <p className="font-mono text-xs text-[#526075]">
+            Same trip in. Same order. Same reasons out.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {SAMPLE_SCOREBOARD.map((row) => (
+            <article
+              key={row.rank}
+              className={`rounded-xl border p-5 sm:p-6 ${
+                row.best
+                  ? 'border-[#0D6E52] bg-white shadow-[0_2px_10px_rgba(13,110,82,0.08)]'
+                  : 'border-[#DDE3EC] bg-white'
+              }`}
+            >
+              <div className="grid gap-6 lg:grid-cols-[1.05fr_0.8fr_1.45fr] lg:items-center">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-[#526075]">{row.rank}</span>
+                    {row.best && (
+                      <span className="rounded bg-[#0D6E52] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                        Best match
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 font-display text-lg font-semibold text-[#162032]">
+                    {row.name}
+                  </h3>
+                  <p className="mt-0.5 font-mono text-xs text-[#526075]">{row.route}</p>
+                </div>
+
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs text-[#526075]">Match score</span>
+                    <span className="flex items-baseline gap-0.5 font-mono">
+                      <span
+                        className={`text-3xl font-semibold leading-none ${
+                          row.best ? 'text-[#0D6E52]' : 'text-[#162032]'
+                        }`}
+                      >
+                        <NumberCountUp target={row.score} />
+                      </span>
+                      <span className="text-xs text-[#526075]">%</span>
+                    </span>
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#DDE3EC]">
+                    <div
+                      className={`h-full rounded-full ${
+                        row.best ? 'bg-[#0D6E52]' : 'bg-[#162032]'
+                      }`}
+                      style={{ width: `${row.score}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <dl className="grid grid-cols-3 gap-3 font-mono">
+                    <div>
+                      <dt className="text-[11px] text-[#526075]">Shared legs</dt>
+                      <dd className="mt-0.5 text-sm font-semibold text-[#162032]">
+                        {row.legs}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#526075]">Time gap</dt>
+                      <dd className="mt-0.5 text-sm font-semibold text-[#162032]">
+                        {row.gap}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[#526075]">Overlap</dt>
+                      <dd className="mt-0.5 text-sm font-semibold text-[#162032]">
+                        {row.overlap}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-2.5 text-xs leading-relaxed text-[#526075]">
+                    {row.note}
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {/* Editorial Privacy & FAQ Index (Hairline-separated, no repetitive cards) */}
       <section className="mx-auto max-w-6xl border-t border-[#DDE3EC] px-4 py-16 sm:px-6">

@@ -540,11 +540,6 @@ export const PlannerPage: React.FC = () => {
                       <h3 className="font-display text-base font-semibold text-[#162032]">
                         {match.otherTravellerName}
                       </h3>
-                      {typeof match.matchScore === 'number' && (
-                        <span className="rounded-md bg-[#0D6E52] px-2 py-0.5 font-mono text-xs font-semibold text-white">
-                          {match.matchScore}%
-                        </span>
-                      )}
                       <span className="rounded-md bg-[#F4F6F9] px-2 py-0.5 text-xs text-[#526075]">
                         {match.otherTravellerTag}
                       </span>
@@ -554,7 +549,17 @@ export const PlannerPage: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
+                    {typeof match.matchScore === 'number' && (
+                      <div className="text-right font-mono">
+                        <div className="text-2xl font-semibold leading-none text-[#0D6E52]">
+                          {match.matchScore}%
+                        </div>
+                        <div className="text-[10px] text-[#526075]">
+                          {match.rulesHash || 'wl-1.0.0'}
+                        </div>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleSendConnection(match)}
