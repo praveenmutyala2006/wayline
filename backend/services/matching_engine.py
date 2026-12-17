@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Optional
 from models.schemas import Journey, JourneyLeg, MatchedSegment, MatchResult, RuleBreakdownItem
 from services.route_registry import find_corridor_overlap, normalize_location
@@ -164,9 +165,12 @@ def _shift_journey_by_delay(journey: Journey, delay_minutes: int) -> Journey:
     if delay_minutes == 0:
         return journey
     shifted_legs: list[JourneyLeg] = []
-    for leg in journey.legs:
+    crosses_midnight = False
+    for idx, leg in enumerate(journey.legs):
         dep_m = _to_minutes(leg.departureTime) + delay_minutes
         arr_m = _to_minutes(leg.arrivalTime) + delay_minutes
+        if idx == 0 and dep_m >= 1440:
+            crosses_midnight = True
         shifted_legs.append(
             JourneyLeg(
                 **{
@@ -181,7 +185,10 @@ def _shift_journey_by_delay(journey: Journey, delay_minutes: int) -> Journey:
                 }
             )
         )
-    return journey.model_copy(update={"legs": shifted_legs})
+    new_date = journey.travelDate
+    if crosses_midnight:
+        new_date = (date.fromisoformat(journey.travelDate) + timedelta(days=1)).isoformat()
+    return journey.model_copy(update={"legs": shifted_legs, "travelDate": new_date})
 
 
 def find_matches_for_journey(
@@ -212,12 +219,14 @@ def find_matches_for_journey(
 
         shared_segments: list[MatchedSegment] = []
         covered_hubs: set[str] = set()
+        matched_target_leg_ids: set[str] = set()
 
         for leg_a in effective_target.legs:
             for leg_b in candidate.legs:
                 seg = _compare_legs(leg_a, leg_b, time_tolerance_minutes)
                 if seg is not None:
                     shared_segments.append(seg)
+                    matched_target_leg_ids.add(leg_a.legId)
                     f_id, _ = normalize_location(seg.from_loc)
                     t_id, _ = normalize_location(seg.to_loc)
                     covered_hubs.add(f_id)
@@ -245,12 +254,13 @@ def find_matches_for_journey(
 
         # Deterministic 100-point rule breakdown
         non_hub_segs = [s for s in shared_segments if s.matchType != "transfer_hub"]
-        leg_ratio = min(1.0, len(non_hub_segs) / max(1, len(effective_target.legs)))
+        leg_ratio = min(1.0, len(matched_target_leg_ids) / max(1, len(effective_target.legs)))
         route_pts = round(45.0 * leg_ratio, 1)
         exact_count = sum(1 for s in non_hub_segs if s.matchType == "exact_service")
         time_pts = 25.0 if exact_count > 0 else (20.0 if non_hub_segs else 12.0)
         mode_pts = 15.0 if non_hub_segs else 5.0
-        transfer_pts = 15.0 if covered_hubs else 8.0
+        has_transfer_evidence = bool(transfer_hubs) or len(matched_target_leg_ids) >= 2
+        transfer_pts = 15.0 if has_transfer_evidence else 8.0
         total_score = int(round(route_pts + time_pts + mode_pts + transfer_pts))
 
         breakdown = [
@@ -259,7 +269,7 @@ def find_matches_for_journey(
                 label="Route overlap",
                 score=route_pts,
                 maxScore=45,
-                detail=f"{len(non_hub_segs)} of {len(effective_target.legs)} legs shared",
+                detail=f"{len(matched_target_leg_ids)} of {len(effective_target.legs)} legs shared",
             ),
             RuleBreakdownItem(
                 key="time",
@@ -280,7 +290,7 @@ def find_matches_for_journey(
                 label="Transfer fit",
                 score=transfer_pts,
                 maxScore=15,
-                detail="Shared intermediate hub" if covered_hubs else "Direct leg overlap",
+                detail="Shared transfer hub or multi-leg handoff" if has_transfer_evidence else "Single-leg overlap",
             ),
         ]
 

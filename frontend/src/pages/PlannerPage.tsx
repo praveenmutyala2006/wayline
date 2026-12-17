@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bus,
@@ -43,6 +43,8 @@ export const PlannerPage: React.FC = () => {
     setActiveJourney,
     matches,
     setMatches,
+    delayMinutes,
+    setDelayMinutes,
     setConnections,
     blockedUserIds,
     blockUser,
@@ -53,8 +55,8 @@ export const PlannerPage: React.FC = () => {
   const [ageConfirmed, setAgeConfirmed] = useState(true);
   const [loading, setLoading] = useState(false);
   const [editingJourneyId, setEditingJourneyId] = useState<string | null>(null);
-  const [delayMinutes, setDelayMinutes] = useState<number>(0);
   const [transferInsights, setTransferInsights] = useState<TransferInsight[]>([]);
+  const delayReqIdRef = useRef(0);
 
   const visibleMatches = matches.filter((m) => !blockedUserIds.includes(m.otherUserId));
 
@@ -133,15 +135,18 @@ export const PlannerPage: React.FC = () => {
   const handleDelayChange = async (nextDelay: number) => {
     setDelayMinutes(nextDelay);
     if (!activeJourney) return;
+    const reqId = ++delayReqIdRef.current;
     try {
       const [found, insights] = await Promise.all([
         waylineApi.getMatches(activeJourney.journeyId, 45, nextDelay),
         waylineApi.getTransferInsights(activeJourney.journeyId, nextDelay),
       ]);
+      if (reqId !== delayReqIdRef.current) return;
       setMatches(found);
       setTransferInsights(insights);
     } catch {
-      // ignore
+      if (reqId !== delayReqIdRef.current) return;
+      setStatusMessage('Could not recalculate matches for the selected delay.');
     }
   };
 
@@ -597,10 +602,10 @@ export const PlannerPage: React.FC = () => {
                             </div>
                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DDE3EC]">
                               <div
-                                className={`h-full rounded-full transition-all duration-300 ${
+                                className={`h-full origin-left rounded-full transition-transform duration-300 ease-out ${
                                   rule.key === 'transfer' ? 'bg-[#D97706]' : 'bg-[#0D6E52]'
                                 }`}
-                                style={{ width: `${pct}%` }}
+                                style={{ transform: `scaleX(${pct / 100})` }}
                               />
                             </div>
                             <p className="text-[11px] text-[#526075]">{rule.detail}</p>
