@@ -79,7 +79,10 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             target = db.get_journey(journey_id)
             if not target:
                 return _response(404, {"detail": "Journey not found"})
-            layovers = compute_transfer_layovers(target)
+            raw_delay = int(query.get("delayMinutes", 0))
+            if raw_delay < 0 or raw_delay > 180:
+                return _response(400, {"detail": "delayMinutes must be between 0 and 180."})
+            layovers = compute_transfer_layovers(target, delay_minutes=raw_delay)
             enriched = []
             for lay in layovers:
                 tips = db.list_tips(
@@ -95,7 +98,10 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             if not target:
                 return _response(404, {"detail": "Journey not found"})
             tol = int(query.get("toleranceMinutes", 45))
-            matches = find_matches_for_journey(target, db.list_journeys(), tol)
+            delay = int(query.get("delayMinutes", 0))
+            if tol < 5 or tol > 180 or delay < 0 or delay > 180:
+                return _response(400, {"detail": "Invalid toleranceMinutes or delayMinutes bounds."})
+            matches = find_matches_for_journey(target, db.list_journeys(), tol, delay)
             return _response(200, [m.model_dump(by_alias=True) for m in matches])
 
         if path.startswith("/journeys/") and method in ("GET", "DELETE"):

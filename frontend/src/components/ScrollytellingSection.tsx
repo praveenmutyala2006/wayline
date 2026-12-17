@@ -1,13 +1,52 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Plane, Train } from 'lucide-react';
 import { MarkerHighlight, SplitHalves } from './TextAnimations';
 
 gsap.registerPlugin(ScrollTrigger);
 
+type RuleId = 'route' | 'time' | 'mode' | 'transfer';
+
+const RULES_DATA: {
+  id: RuleId;
+  label: string;
+  pts: string;
+  summary: string;
+  highlightLegs: number[];
+}[] = [
+  {
+    id: 'route',
+    label: 'Route overlap',
+    pts: '45 pts',
+    summary: 'Shares HYD → COK (Flight) and COK → KYJ (Train) before splitting at Kayamkulam.',
+    highlightLegs: [0, 1],
+  },
+  {
+    id: 'time',
+    label: 'Time fit',
+    pts: '25 pts',
+    summary: 'Same flight 6E-642 (08:00) and train 16305-ERS (12:00) within ±45m tolerance.',
+    highlightLegs: [0, 1],
+  },
+  {
+    id: 'mode',
+    label: 'Same mode',
+    pts: '15 pts',
+    summary: 'Flight-to-flight and train-to-train matched separately — never merged across modes.',
+    highlightLegs: [0, 1],
+  },
+  {
+    id: 'transfer',
+    label: 'Transfer hub',
+    pts: '15 pts',
+    summary: 'Both arrive at Kochi (COK) with a 125m window; Ernakulam tips filtered to fit.',
+    highlightLegs: [1],
+  },
+];
+
 export const ScrollytellingSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
+  const [activeRule, setActiveRule] = useState<RuleId>('route');
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,15 +68,15 @@ export const ScrollytellingSection: React.FC = () => {
 
       gsap.fromTo(
         '.route-beam-path',
-        { strokeDashoffset: 320 },
+        { strokeDashoffset: 360 },
         {
           strokeDashoffset: 0,
-          duration: 1.1,
-          ease: 'power2.out',
+          ease: 'none',
           scrollTrigger: {
             trigger: '.route-split-visual',
-            start: 'top 82%',
-            once: true,
+            start: 'top 85%',
+            end: 'bottom 45%',
+            scrub: 0.4,
           },
         }
       );
@@ -45,6 +84,8 @@ export const ScrollytellingSection: React.FC = () => {
 
     return () => ctx.revert();
   }, []);
+
+  const currentRule = RULES_DATA.find((r) => r.id === activeRule) ?? RULES_DATA[0];
 
   return (
     <section
@@ -76,11 +117,11 @@ export const ScrollytellingSection: React.FC = () => {
         />
       </div>
 
-      {/* Visual Route Split — Asymmetric Panel */}
-      <div className="route-split-visual mb-14 grid items-center gap-10 lg:grid-cols-[1.25fr_0.75fr]">
+      {/* Scroll-Scrubbed SVG Corridor + Interactive 4-Rule Explorer */}
+      <div className="route-split-visual mb-14 grid items-start gap-8 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="border border-[#DDE3EC] bg-white p-6 sm:p-8">
           <div className="mb-4 flex items-center justify-between border-b border-[#DDE3EC] pb-3 font-mono text-[11px] text-[#526075]">
-            <span>TIMETABLE CORRIDOR DIAGRAM</span>
+            <span>SCROLL-SCRUBBED CORRIDOR</span>
             <span>HYD → COK → KYJ</span>
           </div>
           <svg
@@ -111,7 +152,7 @@ export const ScrollytellingSection: React.FC = () => {
               stroke="url(#atlasGrad)"
               strokeWidth="5"
               strokeLinecap="round"
-              strokeDasharray="320"
+              strokeDasharray="360"
             />
 
             <path
@@ -157,54 +198,74 @@ export const ScrollytellingSection: React.FC = () => {
               Oachira (B)
             </text>
           </svg>
+
+          {/* Leg Chips highlighted by selected rule */}
+          <div className="mt-5 grid gap-2 border-t border-[#DDE3EC] pt-4 sm:grid-cols-3 font-mono text-[11px]">
+            {[
+              { idx: 0, label: 'Leg 1 · HYD → COK', sub: 'Flight 6E-642' },
+              { idx: 1, label: 'Leg 2 · COK → KYJ', sub: 'Train 16305-ERS' },
+              { idx: 2, label: 'Leg 3 · KYJ → Final', sub: 'Amritapuri / Oachira' },
+            ].map((chip) => {
+              const active = currentRule.highlightLegs.includes(chip.idx);
+              return (
+                <div
+                  key={chip.idx}
+                  className={`rounded-lg border px-3 py-2 transition-colors ${
+                    active
+                      ? 'border-[#0D6E52] bg-[#0D6E52]/[0.07] text-[#162032]'
+                      : 'border-[#DDE3EC] bg-[#F4F6F9] text-[#526075]'
+                  }`}
+                >
+                  <div className="font-semibold">{chip.label}</div>
+                  <div>{chip.sub}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Timetable Metadata + Layover Callout (no generic rounded card) */}
-        <div className="space-y-6">
-          <div className="border-l-2 border-[#0D6E52] pl-5">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#0D6E52]">
-              <span>Deterministic match</span>
-              <span>Explainable</span>
-            </div>
-            <div className="mt-3 space-y-2.5 text-sm text-[#526075]">
-              <div className="flex items-center gap-2.5">
-                <Plane className="h-4 w-4 shrink-0 text-[#1D4ED8]" strokeWidth={1.5} />
-                <span>
-                  <strong className="font-medium text-[#162032]">Leg 1:</strong> HYD → COK (
-                  <code className="font-mono text-xs text-[#1D4ED8]">6E-642</code>)
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Train className="h-4 w-4 shrink-0 text-[#0D6E52]" strokeWidth={1.5} />
-                <span>
-                  <strong className="font-medium text-[#162032]">Leg 2:</strong> COK → KYJ (
-                  <code className="font-mono text-xs text-[#0D6E52]">16305-ERS</code>)
-                </span>
-              </div>
-            </div>
+        {/* Interactive 4-Rule Breakdown Explorer */}
+        <div className="space-y-3">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[#526075]">
+            Click a rule to inspect legs (100-pt deterministic engine)
+          </div>
+          <div className="divide-y divide-[#DDE3EC] border border-[#DDE3EC] bg-white">
+            {RULES_DATA.map((r) => {
+              const selected = r.id === activeRule;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setActiveRule(r.id)}
+                  className={`flex w-full items-center justify-between px-4 py-3 text-left transition-colors ${
+                    selected ? 'bg-[#162032] text-white' : 'hover:bg-[#F4F6F9]'
+                  }`}
+                >
+                  <span className="text-sm font-medium">{r.label}</span>
+                  <span
+                    className={`font-mono text-xs ${
+                      selected ? 'text-emerald-300' : 'text-[#0D6E52]'
+                    }`}
+                  >
+                    {r.pts}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="border-l-2 border-[#D97706] bg-white/80 py-3 pl-5 pr-4">
-            <div className="font-mono text-[11px] uppercase tracking-wider text-[#B45309]">
-              02 / Transfer callout
+          <div className="border-l-2 border-[#0D6E52] bg-white py-3 pl-4 pr-4">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[#0D6E52]">
+              {currentRule.label} · {currentRule.pts}
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-serif-display text-2xl font-medium text-[#162032]">
-                45 min
-              </span>
-              <span className="font-mono text-xs text-[#526075]">
-                Ernakulam Junction
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#526075]">
-              Community travel notes filtered by exact station, walking time, and
-              observed date.
+            <p className="mt-1 text-xs leading-relaxed text-[#526075]">
+              {currentRule.summary}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Editorial 3-Column Strip with Hairline Dividers (No repetitive rounded cards) */}
+      {/* Editorial 3-Column Strip */}
       <div className="editorial-strip grid border-y border-[#DDE3EC] md:grid-cols-3 md:divide-x md:divide-[#DDE3EC]">
         <div className="editorial-col py-6 md:pr-8">
           <span className="font-mono text-[11px] text-[#526075]">01 · Mode separation</span>

@@ -62,12 +62,14 @@ export const waylineApi = {
       method: 'DELETE',
       headers: userId ? { 'X-User-Id': userId } : {},
     }),
-  getMatches: (journeyId: string, toleranceMinutes = 45) =>
+  getMatches: (journeyId: string, toleranceMinutes = 45, delayMinutes = 0) =>
     request<MatchResult[]>(
-      `/journeys/${journeyId}/matches?toleranceMinutes=${toleranceMinutes}`
+      `/journeys/${journeyId}/matches?toleranceMinutes=${toleranceMinutes}&delayMinutes=${delayMinutes}`
     ),
-  getTransferInsights: (journeyId: string) =>
-    request<TransferInsight[]>(`/journeys/${journeyId}/transfer-insights`),
+  getTransferInsights: (journeyId: string, delayMinutes = 0) =>
+    request<TransferInsight[]>(
+      `/journeys/${journeyId}/transfer-insights?delayMinutes=${delayMinutes}`
+    ),
   blockUser: (blockerId: string, blockedUserId: string, reason = '') =>
     request<{ status: string; blockedUserId: string }>('/blocks', {
       method: 'POST',

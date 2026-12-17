@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Optional
-from models.schemas import Journey, JourneyLeg, MatchedSegment, MatchResult
+from models.schemas import Journey, JourneyLeg, MatchedSegment, MatchResult, RuleBreakdownItem
 from services.route_registry import find_corridor_overlap, normalize_location
 
 
@@ -160,43 +161,78 @@ def _find_transfer_hub_overlaps(
     return transfer_matches
 
 
+def _shift_journey_by_delay(journey: Journey, delay_minutes: int) -> Journey:
+    if delay_minutes == 0:
+        return journey
+    shifted_legs: list[JourneyLeg] = []
+    crosses_midnight = False
+    for idx, leg in enumerate(journey.legs):
+        dep_m = _to_minutes(leg.departureTime) + delay_minutes
+        arr_m = _to_minutes(leg.arrivalTime) + delay_minutes
+        if idx == 0 and dep_m >= 1440:
+            crosses_midnight = True
+        shifted_legs.append(
+            JourneyLeg(
+                **{
+                    "legId": leg.legId,
+                    "mode": leg.mode,
+                    "from": leg.from_loc,
+                    "to": leg.to_loc,
+                    "serviceId": leg.serviceId,
+                    "departureTime": _to_hhmm(dep_m % 1440),
+                    "arrivalTime": _to_hhmm(arr_m % 1440),
+                    "intermediateStops": leg.intermediateStops,
+                }
+            )
+        )
+    new_date = journey.travelDate
+    if crosses_midnight:
+        new_date = (date.fromisoformat(journey.travelDate) + timedelta(days=1)).isoformat()
+    return journey.model_copy(update={"legs": shifted_legs, "travelDate": new_date})
+
+
 def find_matches_for_journey(
     target: Journey,
     candidates: list[Journey],
     time_tolerance_minutes: int = 45,
+    delay_minutes: int = 0,
 ) -> list[MatchResult]:
     """
     Deterministic, explainable partial-journey matching engine.
-    Compares `target` against `candidates` leg-by-leg on the same travelDate.
+    Compares `target` (optionally shifted by `delay_minutes`) against `candidates`
+    leg-by-leg on the same travelDate.
     """
     if target.status != "active":
         return []
 
+    effective_target = _shift_journey_by_delay(target, delay_minutes)
     results: list[MatchResult] = []
     for candidate in candidates:
-        if candidate.journeyId == target.journeyId:
+        if candidate.journeyId == effective_target.journeyId:
             continue
-        if candidate.userId == target.userId:
+        if candidate.userId == effective_target.userId:
             continue
         if candidate.status != "active":
             continue
-        if candidate.travelDate != target.travelDate:
+        if candidate.travelDate != effective_target.travelDate:
             continue
 
         shared_segments: list[MatchedSegment] = []
         covered_hubs: set[str] = set()
+        matched_target_leg_ids: set[str] = set()
 
-        for leg_a in target.legs:
+        for leg_a in effective_target.legs:
             for leg_b in candidate.legs:
                 seg = _compare_legs(leg_a, leg_b, time_tolerance_minutes)
                 if seg is not None:
                     shared_segments.append(seg)
+                    matched_target_leg_ids.add(leg_a.legId)
                     f_id, _ = normalize_location(seg.from_loc)
                     t_id, _ = normalize_location(seg.to_loc)
                     covered_hubs.add(f_id)
                     covered_hubs.add(t_id)
 
-        transfer_hubs = _find_transfer_hub_overlaps(target, candidate, covered_hubs)
+        transfer_hubs = _find_transfer_hub_overlaps(effective_target, candidate, covered_hubs)
         shared_segments.extend(transfer_hubs)
 
         if not shared_segments:
@@ -216,9 +252,51 @@ def find_matches_for_journey(
                 + (f" ({len(shared_segments)} overlapping segments)" if len(shared_segments) > 1 else "")
             )
 
+        # Deterministic 100-point rule breakdown
+        non_hub_segs = [s for s in shared_segments if s.matchType != "transfer_hub"]
+        leg_ratio = min(1.0, len(matched_target_leg_ids) / max(1, len(effective_target.legs)))
+        route_pts = round(45.0 * leg_ratio, 1)
+        exact_count = sum(1 for s in non_hub_segs if s.matchType == "exact_service")
+        time_pts = 25.0 if exact_count > 0 else (20.0 if non_hub_segs else 12.0)
+        mode_pts = 15.0 if non_hub_segs else 5.0
+        has_transfer_evidence = bool(transfer_hubs) or len(matched_target_leg_ids) >= 2
+        transfer_pts = 15.0 if has_transfer_evidence else 8.0
+        total_score = int(round(route_pts + time_pts + mode_pts + transfer_pts))
+
+        breakdown = [
+            RuleBreakdownItem(
+                key="route",
+                label="Route overlap",
+                score=route_pts,
+                maxScore=45,
+                detail=f"{len(matched_target_leg_ids)} of {len(effective_target.legs)} legs shared",
+            ),
+            RuleBreakdownItem(
+                key="time",
+                label="Time fit",
+                score=time_pts,
+                maxScore=25,
+                detail="Same service window" if exact_count > 0 else "Within ±45m tolerance",
+            ),
+            RuleBreakdownItem(
+                key="mode",
+                label="Same mode",
+                score=mode_pts,
+                maxScore=15,
+                detail="Modes kept strictly separate",
+            ),
+            RuleBreakdownItem(
+                key="transfer",
+                label="Transfer fit",
+                score=transfer_pts,
+                maxScore=15,
+                detail="Shared transfer hub or multi-leg handoff" if has_transfer_evidence else "Single-leg overlap",
+            ),
+        ]
+
         results.append(
             MatchResult(
-                matchId=f"match_{target.journeyId}_{candidate.journeyId}",
+                matchId=f"match_{effective_target.journeyId}_{candidate.journeyId}",
                 otherJourneyId=candidate.journeyId,
                 otherUserId=candidate.userId,
                 otherTravellerName=candidate.travellerName,
@@ -228,29 +306,26 @@ def find_matches_for_journey(
                 otherLegsSummary=leg_summaries,
                 sharedSegments=shared_segments,
                 overallSummary=summary,
+                matchScore=total_score,
+                rulesHash="wl-1.0.0-45.25.15.15",
+                ruleBreakdown=breakdown,
             )
         )
 
-    # Rank exact_service matches and longer overlaps higher
-    results.sort(
-        key=lambda r: (
-            any(s.matchType == "exact_service" for s in r.sharedSegments),
-            sum(s.estimatedMinutes for s in r.sharedSegments),
-        ),
-        reverse=True,
-    )
+    results.sort(key=lambda r: (r.matchScore, sum(s.estimatedMinutes for s in r.sharedSegments)), reverse=True)
     return results
 
 
-def compute_transfer_layovers(journey: Journey) -> list[dict]:
+def compute_transfer_layovers(journey: Journey, delay_minutes: int = 0) -> list[dict]:
     """
     Deterministically compute transfer hubs and available layover minutes
     between consecutive legs of a multi-modal journey.
     """
+    effective = _shift_journey_by_delay(journey, delay_minutes)
     layovers: list[dict] = []
-    for idx in range(len(journey.legs) - 1):
-        current_leg = journey.legs[idx]
-        next_leg = journey.legs[idx + 1]
+    for idx in range(len(effective.legs) - 1):
+        current_leg = effective.legs[idx]
+        next_leg = effective.legs[idx + 1]
         arr_min = _to_minutes(current_leg.arrivalTime)
         dep_min = _to_minutes(next_leg.departureTime)
         if dep_min < arr_min:

@@ -61,6 +61,14 @@ class MatchedSegment(BaseModel):
     reasons: list[str]
 
 
+class RuleBreakdownItem(BaseModel):
+    key: str
+    label: str
+    score: float
+    maxScore: int
+    detail: str
+
+
 class MatchResult(BaseModel):
     matchId: str
     otherJourneyId: str
@@ -72,6 +80,9 @@ class MatchResult(BaseModel):
     otherLegsSummary: list[str]
     sharedSegments: list[MatchedSegment]
     overallSummary: str
+    matchScore: int = 0
+    rulesHash: str = "wl-1.0.0"
+    ruleBreakdown: list[RuleBreakdownItem] = Field(default_factory=list)
 
 
 class ConnectionCreate(BaseModel):

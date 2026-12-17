@@ -55,6 +55,8 @@ interface WaylineContextValue {
   setActiveJourney: (j: Journey | null) => void;
   matches: MatchResult[];
   setMatches: (m: MatchResult[]) => void;
+  delayMinutes: number;
+  setDelayMinutes: (d: number) => void;
   connections: Connection[];
   setConnections: React.Dispatch<React.SetStateAction<Connection[]>>;
   blockedUserIds: string[];
@@ -76,6 +78,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   const [savedJourneys, setSavedJourneys] = useState<Journey[]>([]);
   const [activeJourney, setActiveJourney] = useState<Journey | null>(null);
   const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [delayMinutes, setDelayMinutes] = useState<number>(0);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState('');
@@ -106,6 +109,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     setTravellerTag(profile.tag);
     setActiveJourney(null);
     setMatches([]);
+    setDelayMinutes(0);
     setStatusMessage(`Switched active profile to ${profile.name}.`);
   };
 
@@ -138,6 +142,8 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveJourney,
         matches,
         setMatches,
+        delayMinutes,
+        setDelayMinutes,
         connections,
         setConnections,
         blockedUserIds,

@@ -225,6 +225,27 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
         <strong className="font-semibold text-white">{meta.label}:</strong>{' '}
         {meta.detail}
       </p>
+
+      {/* Best Match Preview Footer */}
+      <div className="mt-3.5 flex items-center justify-between gap-4 border-t border-white/10 pt-3.5">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">
+            Best match preview
+          </p>
+          <p className="mt-0.5 truncate font-display text-base font-semibold text-white">
+            Ananya Nair
+          </p>
+          <p className="text-xs text-slate-400">
+            2 of 3 legs shared · 265m overlap
+          </p>
+        </div>
+        <div className="flex items-baseline gap-1 font-mono">
+          <span className="text-4xl font-semibold leading-none tracking-tight text-emerald-400">
+            85
+          </span>
+          <span className="text-xs text-slate-400">%</span>
+        </div>
+      </div>
     </div>
   );
 };

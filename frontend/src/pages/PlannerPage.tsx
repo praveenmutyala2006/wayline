@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bus,
@@ -43,6 +43,8 @@ export const PlannerPage: React.FC = () => {
     setActiveJourney,
     matches,
     setMatches,
+    delayMinutes,
+    setDelayMinutes,
     setConnections,
     blockedUserIds,
     blockUser,
@@ -54,6 +56,7 @@ export const PlannerPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [editingJourneyId, setEditingJourneyId] = useState<string | null>(null);
   const [transferInsights, setTransferInsights] = useState<TransferInsight[]>([]);
+  const delayReqIdRef = useRef(0);
 
   const visibleMatches = matches.filter((m) => !blockedUserIds.includes(m.otherUserId));
 
@@ -112,8 +115,8 @@ export const PlannerPage: React.FC = () => {
       setActiveJourney(saved);
       await refreshJourneys();
       const [found, insights] = await Promise.all([
-        waylineApi.getMatches(saved.journeyId, 45),
-        waylineApi.getTransferInsights(saved.journeyId),
+        waylineApi.getMatches(saved.journeyId, 45, delayMinutes),
+        waylineApi.getTransferInsights(saved.journeyId, delayMinutes),
       ]);
       setMatches(found);
       setTransferInsights(insights);
@@ -126,6 +129,24 @@ export const PlannerPage: React.FC = () => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelayChange = async (nextDelay: number) => {
+    setDelayMinutes(nextDelay);
+    if (!activeJourney) return;
+    const reqId = ++delayReqIdRef.current;
+    try {
+      const [found, insights] = await Promise.all([
+        waylineApi.getMatches(activeJourney.journeyId, 45, nextDelay),
+        waylineApi.getTransferInsights(activeJourney.journeyId, nextDelay),
+      ]);
+      if (reqId !== delayReqIdRef.current) return;
+      setMatches(found);
+      setTransferInsights(insights);
+    } catch {
+      if (reqId !== delayReqIdRef.current) return;
+      setStatusMessage('Could not recalculate matches for the selected delay.');
     }
   };
 
@@ -423,15 +444,37 @@ export const PlannerPage: React.FC = () => {
             <h2 className="font-display text-lg font-semibold text-[#162032]">
               2. Explainable overlap matches ({visibleMatches.length})
             </h2>
-            {activeJourney && (
-              <button
-                type="button"
-                onClick={handleCancelActiveJourney}
-                className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-mono text-xs font-medium text-rose-700 hover:bg-rose-100"
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Departure delay simulation"
+                className="inline-flex rounded-lg border border-[#DDE3EC] bg-white p-0.5 font-mono text-[11px]"
               >
-                Cancel active journey
-              </button>
-            )}
+                {[0, 15, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleDelayChange(d)}
+                    className={`rounded-md px-2.5 py-1 font-medium ${
+                      delayMinutes === d
+                        ? 'bg-[#162032] text-white'
+                        : 'text-[#526075] hover:text-[#162032]'
+                    }`}
+                  >
+                    {d === 0 ? 'On time' : `+${d}m delay`}
+                  </button>
+                ))}
+              </div>
+              {activeJourney && (
+                <button
+                  type="button"
+                  onClick={handleCancelActiveJourney}
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-mono text-xs font-medium text-rose-700 hover:bg-rose-100"
+                >
+                  Cancel active journey
+                </button>
+              )}
+            </div>
           </div>
 
           {savedJourneys.length > 0 && (
@@ -470,8 +513,8 @@ export const PlannerPage: React.FC = () => {
                           onClick={async () => {
                             setActiveJourney(j);
                             const [m, insights] = await Promise.all([
-                              waylineApi.getMatches(j.journeyId, 45),
-                              waylineApi.getTransferInsights(j.journeyId),
+                              waylineApi.getMatches(j.journeyId, 45, delayMinutes),
+                              waylineApi.getTransferInsights(j.journeyId, delayMinutes),
                             ]);
                             setMatches(m);
                             setTransferInsights(insights);
@@ -498,7 +541,7 @@ export const PlannerPage: React.FC = () => {
               <SpotlightCard key={match.matchId} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <h3 className="font-display text-base font-semibold text-[#162032]">
                         {match.otherTravellerName}
                       </h3>
@@ -511,7 +554,17 @@ export const PlannerPage: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
+                    {typeof match.matchScore === 'number' && (
+                      <div className="text-right font-mono">
+                        <div className="text-2xl font-semibold leading-none text-[#0D6E52]">
+                          {match.matchScore}%
+                        </div>
+                        <div className="text-[10px] text-[#526075]">
+                          {match.rulesHash || 'wl-1.0.0'}
+                        </div>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleSendConnection(match)}
@@ -535,6 +588,33 @@ export const PlannerPage: React.FC = () => {
                 </div>
 
                 <div className="mt-4 space-y-2.5">
+                  {match.ruleBreakdown && match.ruleBreakdown.length > 0 && (
+                    <div className="grid gap-2 rounded-xl border border-[#DDE3EC] bg-[#F8FAFC] p-3 sm:grid-cols-2">
+                      {match.ruleBreakdown.map((rule) => {
+                        const pct = Math.min(100, Math.round((rule.score / rule.maxScore) * 100));
+                        return (
+                          <div key={rule.key} className="space-y-1">
+                            <div className="flex items-center justify-between font-mono text-[11px]">
+                              <span className="font-medium text-[#162032]">{rule.label}</span>
+                              <span className="text-[#526075]">
+                                {rule.score}/{rule.maxScore}
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DDE3EC]">
+                              <div
+                                className={`h-full origin-left rounded-full transition-transform duration-300 ease-out ${
+                                  rule.key === 'transfer' ? 'bg-[#D97706]' : 'bg-[#0D6E52]'
+                                }`}
+                                style={{ transform: `scaleX(${pct / 100})` }}
+                              />
+                            </div>
+                            <p className="text-[11px] text-[#526075]">{rule.detail}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {match.sharedSegments.map((seg, i) => (
                     <div
                       key={`${match.matchId}-seg-${i}`}
