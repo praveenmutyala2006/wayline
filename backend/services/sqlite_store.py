@@ -1,19 +1,26 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from models.schemas import (
+    AuthResponse,
     Connection,
     ConnectionCreate,
     Journey,
     JourneyCreate,
     TravelTip,
     TravelTipCreate,
+    UserLogin,
+    UserPublic,
+    UserSignup,
 )
 from services.route_registry import normalize_location
 from services.seed_data import get_seed_journeys, get_seed_tips
@@ -91,11 +98,60 @@ class SQLiteStore:
                     createdAt TEXT NOT NULL,
                     PRIMARY KEY (blockerId, blockedUserId)
                 );
+
+                CREATE TABLE IF NOT EXISTS users (
+                    userId TEXT PRIMARY KEY,
+                    email TEXT UNIQUE NOT NULL,
+                    passwordHash TEXT NOT NULL,
+                    displayName TEXT NOT NULL,
+                    travellerTag TEXT NOT NULL,
+                    safeContact TEXT NOT NULL,
+                    isAdultConfirmed INTEGER NOT NULL DEFAULT 1,
+                    createdAt TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY,
+                    userId TEXT NOT NULL,
+                    expiresAt TEXT NOT NULL
+                );
                 """
             )
 
+    def _hash_password(self, password: str, salt: Optional[str] = None) -> str:
+        s = salt or secrets.token_hex(16)
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), s.encode("utf-8"), 100_000)
+        return f"{s}${dk.hex()}"
+
+    def _verify_password(self, password: str, stored: str) -> bool:
+        try:
+            salt, expected = stored.split("$", 1)
+            candidate = self._hash_password(password, salt).split("$", 1)[1]
+            return hmac.compare_digest(candidate, expected)
+        except ValueError:
+            return False
+
     def _seed_if_empty(self) -> None:
         with self._connect() as conn:
+            u_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if u_count == 0:
+                demo_users = [
+                    ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "B.Tech · Amritapuri", "Telegram: @aarav_sharma · Meet near Kochi Gate 1"),
+                    ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "B.Tech CSE · Amritapuri", "Telegram: @ananya_nair · Ernakulam South Waiting Hall"),
+                    ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "M.Tech · Kollam", "Email: rohan.menon@campus.edu · Coach B2"),
+                    ("user_meera", "meera@wayline.demo", "Meera Krishnan", "Solo Traveller · Alappuzha", "Telegram: @meera_k · KSRTC Feeder Stop"),
+                    ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "Student · Amritapuri", "Telegram: @karthik_v · Kayamkulam West Gate"),
+                ]
+                pw_hash = self._hash_password("wayline-demo-2026")
+                now_iso = datetime.now(timezone.utc).isoformat()
+                for uid, email, name, tag, contact in demo_users:
+                    conn.execute(
+                        """
+                        INSERT INTO users (userId, email, passwordHash, displayName, travellerTag, safeContact, isAdultConfirmed, createdAt)
+                        VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+                        """,
+                        (uid, email, pw_hash, name, tag, contact, now_iso),
+                    )
             j_count = conn.execute("SELECT COUNT(*) FROM journeys").fetchone()[0]
             if j_count == 0:
                 for j in get_seed_journeys():
@@ -144,6 +200,96 @@ class SQLiteStore:
                             t.estimatedMinutesNeeded,
                         ),
                     )
+
+    def signup_user(self, payload: UserSignup) -> AuthResponse:
+        email = payload.email.strip().lower()
+        with self._connect() as conn:
+            existing = conn.execute("SELECT userId FROM users WHERE email = ?", (email,)).fetchone()
+            if existing:
+                raise ValueError("An account with this email already exists.")
+            uid = f"user_{uuid.uuid4().hex[:8]}"
+            pw_hash = self._hash_password(payload.password)
+            now_iso = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                """
+                INSERT INTO users (userId, email, passwordHash, displayName, travellerTag, safeContact, isAdultConfirmed, createdAt)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    uid,
+                    email,
+                    pw_hash,
+                    payload.displayName.strip(),
+                    payload.travellerTag.strip(),
+                    payload.safeContact.strip(),
+                    1 if payload.confirmAdult else 0,
+                    now_iso,
+                ),
+            )
+            token = secrets.token_urlsafe(32)
+            expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+            conn.execute(
+                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                (token, uid, expires),
+            )
+        return AuthResponse(
+            token=token,
+            user=UserPublic(
+                userId=uid,
+                email=email,
+                displayName=payload.displayName.strip(),
+                travellerTag=payload.travellerTag.strip(),
+                safeContact=payload.safeContact.strip(),
+            ),
+        )
+
+    def login_user(self, payload: UserLogin) -> Optional[AuthResponse]:
+        email = payload.email.strip().lower()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not row or not self._verify_password(payload.password, row["passwordHash"]):
+                return None
+            token = secrets.token_urlsafe(32)
+            expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+            conn.execute(
+                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                (token, row["userId"], expires),
+            )
+            return AuthResponse(
+                token=token,
+                user=UserPublic(
+                    userId=row["userId"],
+                    email=row["email"],
+                    displayName=row["displayName"],
+                    travellerTag=row["travellerTag"],
+                    safeContact=row["safeContact"],
+                ),
+            )
+
+    def get_user_by_token(self, token: str) -> Optional[UserPublic]:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT u.* FROM sessions s
+                JOIN users u ON u.userId = s.userId
+                WHERE s.token = ? AND s.expiresAt > ?
+                """,
+                (token, datetime.now(timezone.utc).isoformat()),
+            ).fetchone()
+            if not row:
+                return None
+            return UserPublic(
+                userId=row["userId"],
+                email=row["email"],
+                displayName=row["displayName"],
+                travellerTag=row["travellerTag"],
+                safeContact=row["safeContact"],
+            )
+
+    def get_safe_contact(self, user_id: str) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT safeContact FROM users WHERE userId = ?", (user_id,)).fetchone()
+            return row["safeContact"] if row else None
 
     def _row_to_journey(self, row: sqlite3.Row) -> Journey:
         return Journey(
@@ -331,21 +477,29 @@ class SQLiteStore:
                 ).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM connections ORDER BY rowid DESC").fetchall()
-            return [
-                Connection(
-                    connectionId=r["connectionId"],
-                    requesterId=r["requesterId"],
-                    requesterName=r["requesterName"],
-                    receiverId=r["receiverId"],
-                    receiverName=r["receiverName"],
-                    journeyId=r["journeyId"],
-                    targetJourneyId=r["targetJourneyId"],
-                    matchedSegment=json.loads(r["matchedSegmentJson"]),
-                    status=r["status"],
-                    createdAt=r["createdAt"],
+            results: list[Connection] = []
+            for r in rows:
+                peer_contact: Optional[str] = None
+                # Strict mutual-consent privacy lock: only reveal safeContact when ACCEPTED
+                if r["status"] == "accepted" and user_id:
+                    peer_id = r["receiverId"] if r["requesterId"] == user_id else r["requesterId"]
+                    peer_contact = self.get_safe_contact(peer_id)
+                results.append(
+                    Connection(
+                        connectionId=r["connectionId"],
+                        requesterId=r["requesterId"],
+                        requesterName=r["requesterName"],
+                        receiverId=r["receiverId"],
+                        receiverName=r["receiverName"],
+                        journeyId=r["journeyId"],
+                        targetJourneyId=r["targetJourneyId"],
+                        matchedSegment=json.loads(r["matchedSegmentJson"]),
+                        status=r["status"],
+                        createdAt=r["createdAt"],
+                        peerSafeContact=peer_contact,
+                    )
                 )
-                for r in rows
-            ]
+            return results
 
     def update_connection(self, connection_id: str, status: str) -> Optional[Connection]:
         existing = self.get_connection(connection_id)

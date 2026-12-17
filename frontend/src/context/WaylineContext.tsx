@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { waylineApi } from '../services/api';
-import type { Connection, Journey, JourneyLeg, MatchResult } from '../types/wayline';
+import { getAuthToken, setAuthToken, waylineApi } from '../services/api';
+import type {
+  Connection,
+  Journey,
+  JourneyLeg,
+  MatchResult,
+  UserPublic,
+} from '../types/wayline';
 
 export const DEFAULT_LEGS: JourneyLeg[] = [
   {
@@ -32,19 +38,25 @@ export const DEFAULT_LEGS: JourneyLeg[] = [
   },
 ];
 
-export const DEMO_PROFILES = [
-  { userId: 'user_demo', name: 'Aarav Sharma', tag: 'B.Tech · Amritapuri' },
-  { userId: 'user_ananya', name: 'Ananya Nair', tag: 'B.Tech CSE · Amritapuri' },
-  { userId: 'user_rohan', name: 'Rohan Menon', tag: 'M.Tech · Kollam' },
+export const DEMO_ACCOUNTS = [
+  { email: 'aarav@wayline.demo', name: 'Aarav Sharma', tag: 'B.Tech · Amritapuri' },
+  { email: 'ananya@wayline.demo', name: 'Ananya Nair', tag: 'B.Tech CSE · Amritapuri' },
+  { email: 'rohan@wayline.demo', name: 'Rohan Menon', tag: 'M.Tech · Kollam' },
 ];
 
 interface WaylineContextValue {
-  currentUserId: string;
-  switchProfile: (userId: string) => void;
-  travellerName: string;
-  setTravellerName: (v: string) => void;
-  travellerTag: string;
-  setTravellerTag: (v: string) => void;
+  user: UserPublic | null;
+  authLoading: boolean;
+  loginWithCredentials: (email: string, password: string) => Promise<void>;
+  signupAccount: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    travellerTag: string;
+    safeContact: string;
+    confirmAdult: boolean;
+  }) => Promise<void>;
+  logout: () => void;
   travelDate: string;
   setTravelDate: (v: string) => void;
   legs: JourneyLeg[];
@@ -59,6 +71,7 @@ interface WaylineContextValue {
   setDelayMinutes: (d: number) => void;
   connections: Connection[];
   setConnections: React.Dispatch<React.SetStateAction<Connection[]>>;
+  refreshConnections: () => Promise<void>;
   blockedUserIds: string[];
   blockUser: (userId: string, name: string) => Promise<void>;
   statusMessage: string;
@@ -70,9 +83,8 @@ const WaylineContext = createContext<WaylineContextValue | null>(null);
 export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [currentUserId, setCurrentUserId] = useState('user_demo');
-  const [travellerName, setTravellerName] = useState('Aarav Sharma');
-  const [travellerTag, setTravellerTag] = useState('B.Tech · Amritapuri');
+  const [user, setUser] = useState<UserPublic | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [travelDate, setTravelDate] = useState('2026-12-22');
   const [legs, setLegs] = useState<JourneyLeg[]>(DEFAULT_LEGS);
   const [savedJourneys, setSavedJourneys] = useState<Journey[]>([]);
@@ -83,39 +95,97 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState('');
 
-  const refreshJourneys = async (uid = currentUserId) => {
+  const loadUserData = async () => {
     try {
-      const list = await waylineApi.listJourneys(uid);
-      setSavedJourneys(list);
+      const [jList, cList, bList] = await Promise.all([
+        waylineApi.listJourneys(),
+        waylineApi.listConnections(),
+        waylineApi.listBlocks(),
+      ]);
+      setSavedJourneys(jList);
+      setConnections(cList);
+      setBlockedUserIds(bList.blockedUserIds);
     } catch {
       // ignore if offline
     }
   };
 
   useEffect(() => {
-    refreshJourneys(currentUserId);
-    waylineApi.listConnections(currentUserId).then(setConnections).catch(() => {});
+    const token = getAuthToken();
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
     waylineApi
-      .listBlocks(currentUserId)
-      .then((res) => setBlockedUserIds(res.blockedUserIds))
-      .catch(() => {});
-  }, [currentUserId]);
+      .me()
+      .then((u) => {
+        setUser(u);
+        return loadUserData();
+      })
+      .catch(() => {
+        setAuthToken(null);
+        setUser(null);
+      })
+      .finally(() => setAuthLoading(false));
+  }, []);
 
-  const switchProfile = (userId: string) => {
-    const profile = DEMO_PROFILES.find((p) => p.userId === userId);
-    if (!profile) return;
-    setCurrentUserId(profile.userId);
-    setTravellerName(profile.name);
-    setTravellerTag(profile.tag);
+  const loginWithCredentials = async (email: string, password: string) => {
+    const auth = await waylineApi.login({ email, password });
+    setAuthToken(auth.token);
+    setUser(auth.user);
     setActiveJourney(null);
     setMatches([]);
     setDelayMinutes(0);
-    setStatusMessage(`Switched active profile to ${profile.name}.`);
+    await loadUserData();
+    setStatusMessage(`Signed in as ${auth.user.displayName}.`);
+  };
+
+  const signupAccount = async (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    travellerTag: string;
+    safeContact: string;
+    confirmAdult: boolean;
+  }) => {
+    const auth = await waylineApi.signup(payload);
+    setAuthToken(auth.token);
+    setUser(auth.user);
+    setActiveJourney(null);
+    setMatches([]);
+    setDelayMinutes(0);
+    await loadUserData();
+    setStatusMessage(`Account created. Welcome, ${auth.user.displayName}.`);
+  };
+
+  const logout = () => {
+    setAuthToken(null);
+    setUser(null);
+    setSavedJourneys([]);
+    setActiveJourney(null);
+    setMatches([]);
+    setConnections([]);
+    setBlockedUserIds([]);
+    setDelayMinutes(0);
+    setStatusMessage('Signed out.');
+  };
+
+  const refreshJourneys = async () => {
+    if (!getAuthToken()) return;
+    const list = await waylineApi.listJourneys();
+    setSavedJourneys(list);
+  };
+
+  const refreshConnections = async () => {
+    if (!getAuthToken()) return;
+    const list = await waylineApi.listConnections();
+    setConnections(list);
   };
 
   const blockUser = async (userId: string, name: string) => {
+    if (!user) return;
     try {
-      await waylineApi.blockUser(currentUserId, userId, 'Reported from match list');
+      await waylineApi.blockUser(user.userId, userId, 'Reported from match list');
     } catch {
       // still hide locally if offline
     }
@@ -126,12 +196,11 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <WaylineContext.Provider
       value={{
-        currentUserId,
-        switchProfile,
-        travellerName,
-        setTravellerName,
-        travellerTag,
-        setTravellerTag,
+        user,
+        authLoading,
+        loginWithCredentials,
+        signupAccount,
+        logout,
         travelDate,
         setTravelDate,
         legs,
@@ -146,6 +215,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
         setDelayMinutes,
         connections,
         setConnections,
+        refreshConnections,
         blockedUserIds,
         blockUser,
         statusMessage,

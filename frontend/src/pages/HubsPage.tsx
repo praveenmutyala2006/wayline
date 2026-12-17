@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, MapPin, ThumbsUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clock, Lock, MapPin, ThumbsUp } from 'lucide-react';
 import { SpotlightCard } from '../components/ReactBits';
 import { useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
 import type { TipCategory, TravelTip } from '../types/wayline';
 
 export const HubsPage: React.FC = () => {
-  const { travellerName } = useWayline();
+  const { user } = useWayline();
   const [tipLocation, setTipLocation] = useState<string>('kochi');
   const [tipCategory, setTipCategory] = useState<string>('all');
   const [layoverMinutes, setLayoverMinutes] = useState<number>(45);
@@ -41,8 +42,8 @@ export const HubsPage: React.FC = () => {
         category: newTipCat,
         title: newTipTitle.trim(),
         description: newTipDesc.trim(),
-        authorId: 'user_demo',
-        authorName: travellerName || 'Wayline Traveller',
+        authorId: user?.userId || 'user_demo',
+        authorName: user?.displayName || 'Wayline Traveller',
         lastObservedAt: new Date().toISOString().slice(0, 10),
         estimatedMinutesNeeded: newTipMins,
       });
@@ -192,7 +193,21 @@ export const HubsPage: React.FC = () => {
             <h2 className="mb-3 font-display text-lg font-semibold text-[#162032]">
               Share a transfer-point tip
             </h2>
-            <form onSubmit={handleAddTip} className="space-y-3.5">
+            {!user ? (
+              <div className="rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] p-4 text-xs text-[#526075]">
+                <p className="flex items-center gap-1.5 font-medium text-[#162032]">
+                  <Lock className="h-3.5 w-3.5" />
+                  Sign in required to publish tips
+                </p>
+                <Link
+                  to="/auth"
+                  className="mt-2 inline-block font-mono font-semibold text-[#0D6E52] hover:underline"
+                >
+                  Sign in →
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={handleAddTip} className="space-y-3.5">
               <div>
                 <label htmlFor="new-tip-title" className="mb-1 block text-xs font-medium text-[#526075]">
                   Tip title
@@ -264,6 +279,7 @@ export const HubsPage: React.FC = () => {
                 Publish local tip
               </button>
             </form>
+            )}
           </SpotlightCard>
         </div>
       </div>

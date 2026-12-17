@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 TransportMode = Literal["flight", "train", "bus", "auto", "cab"]
 JourneyStatus = Literal["active", "cancelled"]
-ConnectionStatus = Literal["pending", "accepted", "declined", "withdrawn"]
+ConnectionStatus = Literal["pending", "accepted", "declined", "withdrawn", "disconnected"]
 TipCategory = Literal[
     "food",
     "waiting",
@@ -99,10 +99,11 @@ class Connection(ConnectionCreate):
     connectionId: str
     status: ConnectionStatus = "pending"
     createdAt: str
+    peerSafeContact: Optional[str] = None
 
 
 class ConnectionUpdate(BaseModel):
-    status: Literal["accepted", "declined", "withdrawn"]
+    status: Literal["accepted", "declined", "withdrawn", "disconnected"]
 
 
 class TravelTipCreate(BaseModel):
@@ -126,4 +127,31 @@ class BlockCreate(BaseModel):
     blockerId: str
     blockedUserId: str
     reason: str = ""
+
+
+class UserSignup(BaseModel):
+    email: str
+    password: str
+    displayName: str
+    travellerTag: str = "Student Traveller"
+    safeContact: str
+    confirmAdult: bool = False
+
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
+class UserPublic(BaseModel):
+    userId: str
+    email: str
+    displayName: str
+    travellerTag: str
+    safeContact: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserPublic
 

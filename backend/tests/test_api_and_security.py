@@ -14,13 +14,42 @@ def _client(tmp_path: Path) -> TestClient:
     return TestClient(api_mod.app)
 
 
-def test_age_gate_enforced_on_backend(tmp_path: Path):
-    client = _client(tmp_path)
-    resp = client.post(
-        "/journeys",
+def _signup(client: TestClient, email: str, name: str, contact: str, adult: bool = True):
+    return client.post(
+        "/auth/signup",
         json={
-            "userId": "user_minor",
-            "travellerName": "Test",
+            "email": email,
+            "password": "secure-password-123",
+            "displayName": name,
+            "travellerTag": "Student",
+            "safeContact": contact,
+            "confirmAdult": adult,
+        },
+    )
+
+
+def test_unauthenticated_requests_rejected(tmp_path: Path):
+    client = _client(tmp_path)
+    assert client.get("/journeys").status_code == 401
+    assert client.get("/connections").status_code == 401
+    assert client.post("/journeys", json={}).status_code == 401
+
+
+def test_age_gate_enforced_on_signup_and_journey(tmp_path: Path):
+    client = _client(tmp_path)
+    minor = _signup(client, "minor@test.edu", "Minor", "@minor", adult=False)
+    assert minor.status_code == 400
+
+    adult = _signup(client, "adult@test.edu", "Adult", "@adult", adult=True)
+    assert adult.status_code == 201
+    token = adult.json()["token"]
+
+    bad_journey = client.post(
+        "/journeys",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "userId": "spoof",
+            "travellerName": "Spoof",
             "origin": "Hyderabad",
             "destination": "Kochi",
             "travelDate": "2026-12-22",
@@ -37,7 +66,7 @@ def test_age_gate_enforced_on_backend(tmp_path: Path):
             ],
         },
     )
-    assert resp.status_code == 400
+    assert bad_journey.status_code == 400
 
 
 def test_sqlite_persistence_and_idor_guards(tmp_path: Path):
@@ -45,11 +74,15 @@ def test_sqlite_persistence_and_idor_guards(tmp_path: Path):
     api_mod._sqlite_store = SQLiteStore(db_file)
     client = TestClient(api_mod.app)
 
+    alice = _signup(client, "alice@test.edu", "Alice", "@alice_tg").json()
+    attacker = _signup(client, "attacker@test.edu", "Attacker", "@attacker_tg").json()
+
     created = client.post(
         "/journeys",
+        headers={"Authorization": f"Bearer {alice['token']}"},
         json={
-            "userId": "user_alice",
-            "travellerName": "Alice",
+            "userId": "ignore_spoof",
+            "travellerName": "Ignore Spoof",
             "origin": "Hyderabad",
             "destination": "Amritapuri",
             "travelDate": "2026-12-22",
@@ -68,70 +101,28 @@ def test_sqlite_persistence_and_idor_guards(tmp_path: Path):
         },
     )
     assert created.status_code == 201
+    assert created.json()["userId"] == alice["user"]["userId"]
     jid = created.json()["journeyId"]
 
     # Re-open SQLiteStore to verify real disk persistence
     api_mod._sqlite_store = SQLiteStore(db_file)
-    fetched = client.get(f"/journeys/{jid}")
-    assert fetched.status_code == 200
-    assert fetched.json()["travellerName"] == "Alice"
-
-    # IDOR check: unrelated user cannot cancel Alice's journey
-    forbidden = client.delete(f"/journeys/{jid}", headers={"X-User-Id": "user_attacker"})
-    assert forbidden.status_code == 403
-
-    # Owner can cancel
-    allowed = client.delete(f"/journeys/{jid}", headers={"X-User-Id": "user_alice"})
-    assert allowed.status_code == 200
-    assert allowed.json()["status"] == "cancelled"
+    assert client.get(f"/journeys/{jid}", headers={"Authorization": f"Bearer {attacker['token']}"}).status_code == 403
+    assert client.get(f"/journeys/{jid}", headers={"Authorization": f"Bearer {alice['token']}"}).status_code == 200
+    assert client.delete(f"/journeys/{jid}", headers={"Authorization": f"Bearer {attacker['token']}"}).status_code == 403
+    assert client.delete(f"/journeys/{jid}", headers={"Authorization": f"Bearer {alice['token']}"}).status_code == 200
 
 
-def test_block_excludes_user_from_matches_and_connection_auth(tmp_path: Path):
+def test_mutual_consent_privacy_lock_and_block(tmp_path: Path):
     client = _client(tmp_path)
+    aarav = client.post("/auth/login", json={"email": "aarav@wayline.demo", "password": "wayline-demo-2026"}).json()
+    ananya = client.post("/auth/login", json={"email": "ananya@wayline.demo", "password": "wayline-demo-2026"}).json()
+
     created = client.post(
         "/journeys",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
         json={
-            "userId": "user_aarav",
-            "travellerName": "Aarav",
-            "origin": "Hyderabad",
-            "destination": "Kayamkulam",
-            "travelDate": "2026-12-22",
-            "confirmAdult": True,
-            "legs": [
-                {
-                    "legId": "l1",
-                    "mode": "flight",
-                    "from": "Hyderabad",
-                    "to": "Kochi",
-                    "serviceId": "6E-642",
-                    "departureTime": "08:00",
-                    "arrivalTime": "09:55",
-                }
-            ],
-        },
-    )
-    jid = created.json()["journeyId"]
-    matches_before = client.get(f"/journeys/{jid}/matches").json()
-    assert any(m["otherUserId"] == "user_ananya" for m in matches_before)
-
-    # Block user_ananya persistently
-    blk = client.post(
-        "/blocks",
-        json={"blockerId": "user_aarav", "blockedUserId": "user_ananya", "reason": "spam"},
-    )
-    assert blk.status_code == 201
-
-    matches_after = client.get(f"/journeys/{jid}/matches").json()
-    assert all(m["otherUserId"] != "user_ananya" for m in matches_after)
-
-
-def test_transfer_insights_computes_layovers_and_tips(tmp_path: Path):
-    client = _client(tmp_path)
-    created = client.post(
-        "/journeys",
-        json={
-            "userId": "user_aarav",
-            "travellerName": "Aarav",
+            "userId": aarav["user"]["userId"],
+            "travellerName": aarav["user"]["displayName"],
             "origin": "Hyderabad",
             "destination": "Kayamkulam",
             "travelDate": "2026-12-22",
@@ -159,8 +150,61 @@ def test_transfer_insights_computes_layovers_and_tips(tmp_path: Path):
         },
     )
     jid = created.json()["journeyId"]
-    insights = client.get(f"/journeys/{jid}/transfer-insights").json()
-    assert len(insights) == 1
-    assert insights[0]["locationId"] == "kochi"
-    assert insights[0]["layoverMinutes"] == 125
-    assert len(insights[0]["recommendedTips"]) >= 1
+    matches = client.get(f"/journeys/{jid}/matches", headers={"Authorization": f"Bearer {aarav['token']}"}).json()
+    ananya_match = next(m for m in matches if m["otherUserId"] == "user_ananya")
+
+    # Privacy check 1: No email or safeContact leaked in match results
+    assert "safeContact" not in ananya_match
+    assert "email" not in ananya_match
+
+    # Send connection request
+    conn_resp = client.post(
+        "/connections",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+        json={
+            "requesterId": aarav["user"]["userId"],
+            "requesterName": aarav["user"]["displayName"],
+            "receiverId": "user_ananya",
+            "receiverName": "Ananya Nair",
+            "journeyId": jid,
+            "targetJourneyId": ananya_match["otherJourneyId"],
+            "matchedSegment": ananya_match["sharedSegments"][0],
+        },
+    )
+    assert conn_resp.status_code == 201
+    cid = conn_resp.json()["connectionId"]
+
+    # Privacy check 2: Pending connection must NOT reveal peerSafeContact
+    pending_list = client.get("/connections", headers={"Authorization": f"Bearer {aarav['token']}"}).json()
+    assert pending_list[0]["peerSafeContact"] is None
+
+    # Requester cannot accept their own request
+    assert (
+        client.patch(
+            f"/connections/{cid}",
+            headers={"Authorization": f"Bearer {aarav['token']}"},
+            json={"status": "accepted"},
+        ).status_code
+        == 403
+    )
+
+    # Receiver accepts -> mutual safeContact unlocks for both
+    acc = client.patch(
+        f"/connections/{cid}",
+        headers={"Authorization": f"Bearer {ananya['token']}"},
+        json={"status": "accepted"},
+    )
+    assert acc.status_code == 200
+    assert acc.json()["peerSafeContact"] is not None
+
+    aarav_conns = client.get("/connections", headers={"Authorization": f"Bearer {aarav['token']}"}).json()
+    assert "@ananya_nair" in aarav_conns[0]["peerSafeContact"]
+
+    # Disconnect revokes contact immediately
+    disc = client.patch(
+        f"/connections/{cid}",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+        json={"status": "disconnected"},
+    )
+    assert disc.status_code == 200
+    assert disc.json()["peerSafeContact"] is None

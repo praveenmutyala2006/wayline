@@ -78,8 +78,22 @@ export interface Connection {
   journeyId: string;
   targetJourneyId: string;
   matchedSegment: MatchedSegment;
-  status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'disconnected';
   createdAt: string;
+  peerSafeContact?: string | null;
+}
+
+export interface UserPublic {
+  userId: string;
+  email: string;
+  displayName: string;
+  travellerTag: string;
+  safeContact: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: UserPublic;
 }
 
 export interface TravelTip {

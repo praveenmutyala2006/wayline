@@ -3,8 +3,9 @@ import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Compass, Pause, Play } from 'lucide-react';
+import { Compass, LogOut, Pause, Play } from 'lucide-react';
 import { WaylineProvider, useWayline } from './context/WaylineContext';
+import { AuthPage } from './pages/AuthPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { HubsPage } from './pages/HubsPage';
 import { LandingPage } from './pages/LandingPage';
@@ -14,7 +15,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 const Shell: React.FC = () => {
   const [motionPaused, setMotionPaused] = useState(false);
-  const { matches, connections } = useWayline();
+  const { user, logout, matches, connections } = useWayline();
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,16 +72,37 @@ const Shell: React.FC = () => {
               Connections{connections.length > 0 ? ` (${connections.length})` : ''}
             </NavLink>
 
+            {user ? (
+              <div className="ml-1 flex items-center gap-2 border-l border-white/15 pl-3">
+                <span className="hidden font-mono text-xs text-emerald-300 sm:inline">
+                  {user.displayName}
+                </span>
+                <button
+                  type="button"
+                  onClick={logout}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <NavLink
+                to="/auth"
+                className="ml-1 rounded-lg bg-[#0D6E52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0b5c45] sm:text-sm"
+              >
+                Sign in
+              </NavLink>
+            )}
+
             <button
               type="button"
               onClick={() => setMotionPaused((p) => !p)}
               aria-label={motionPaused ? 'Resume 3D motion' : 'Pause 3D motion'}
-              className="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:text-white"
             >
               {motionPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden md:inline">
-                {motionPaused ? 'Resume 3D' : 'Pause 3D'}
-              </span>
             </button>
           </nav>
         </div>
@@ -88,6 +110,7 @@ const Shell: React.FC = () => {
 
       <Routes>
         <Route path="/" element={<LandingPage motionPaused={motionPaused} />} />
+        <Route path="/auth" element={<AuthPage />} />
         <Route path="/plan" element={<PlannerPage />} />
         <Route path="/hubs" element={<HubsPage />} />
         <Route path="/connections" element={<ConnectionsPage />} />

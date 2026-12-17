@@ -1,17 +1,39 @@
 import type {
+  AuthResponse,
   Connection,
   Journey,
   JourneyLeg,
   MatchResult,
   TravelTip,
+  UserPublic,
 } from '../types/wayline';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
+export function getAuthToken(): string | null {
+  return localStorage.getItem('wayline_token');
+}
+
+export function setAuthToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem('wayline_token', token);
+  } else {
+    localStorage.removeItem('wayline_token');
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init?.headers as Record<string, string>) || {}),
+  };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     ...init,
+    headers,
   });
   if (!res.ok) {
     const errText = await res.text();
@@ -44,8 +66,25 @@ export interface TransferInsight {
 
 export const waylineApi = {
   health: () => request<{ status: string }>('/health'),
-  listJourneys: (userId?: string) =>
-    request<Journey[]>(userId ? `/journeys?userId=${encodeURIComponent(userId)}` : '/journeys'),
+  signup: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    travellerTag: string;
+    safeContact: string;
+    confirmAdult: boolean;
+  }) =>
+    request<AuthResponse>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    request<AuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  me: () => request<UserPublic>('/auth/me'),
+  listJourneys: () => request<Journey[]>('/journeys'),
   createJourney: (payload: CreateJourneyPayload) =>
     request<Journey>('/journeys', {
       method: 'POST',
@@ -54,14 +93,10 @@ export const waylineApi = {
   updateJourney: (journeyId: string, payload: CreateJourneyPayload) =>
     request<Journey>(`/journeys/${journeyId}`, {
       method: 'PUT',
-      headers: { 'X-User-Id': payload.userId },
       body: JSON.stringify(payload),
     }),
-  cancelJourney: (journeyId: string, userId?: string) =>
-    request<Journey>(`/journeys/${journeyId}`, {
-      method: 'DELETE',
-      headers: userId ? { 'X-User-Id': userId } : {},
-    }),
+  cancelJourney: (journeyId: string) =>
+    request<Journey>(`/journeys/${journeyId}`, { method: 'DELETE' }),
   getMatches: (journeyId: string, toleranceMinutes = 45, delayMinutes = 0) =>
     request<MatchResult[]>(
       `/journeys/${journeyId}/matches?toleranceMinutes=${toleranceMinutes}&delayMinutes=${delayMinutes}`
@@ -75,20 +110,18 @@ export const waylineApi = {
       method: 'POST',
       body: JSON.stringify({ blockerId, blockedUserId, reason }),
     }),
-  listBlocks: (userId: string) =>
-    request<{ blockedUserIds: string[] }>(`/blocks?userId=${encodeURIComponent(userId)}`),
-  listConnections: (userId?: string) =>
-    request<Connection[]>(
-      userId ? `/connections?userId=${encodeURIComponent(userId)}` : '/connections'
-    ),
-  createConnection: (payload: Omit<Connection, 'connectionId' | 'status' | 'createdAt'>) =>
+  listBlocks: () => request<{ blockedUserIds: string[] }>('/blocks'),
+  listConnections: () => request<Connection[]>('/connections'),
+  createConnection: (
+    payload: Omit<Connection, 'connectionId' | 'status' | 'createdAt' | 'peerSafeContact'>
+  ) =>
     request<Connection>('/connections', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   updateConnection: (
     connectionId: string,
-    status: 'accepted' | 'declined' | 'withdrawn'
+    status: 'accepted' | 'declined' | 'withdrawn' | 'disconnected'
   ) =>
     request<Connection>(`/connections/${connectionId}`, {
       method: 'PATCH',
@@ -102,9 +135,7 @@ export const waylineApi = {
     const q = qs.toString();
     return request<TravelTip[]>(`/tips${q ? `?${q}` : ''}`);
   },
-  createTip: (
-    payload: Omit<TravelTip, 'tipId' | 'helpfulCount'>
-  ) =>
+  createTip: (payload: Omit<TravelTip, 'tipId' | 'helpfulCount'>) =>
     request<TravelTip>('/tips', {
       method: 'POST',
       body: JSON.stringify(payload),

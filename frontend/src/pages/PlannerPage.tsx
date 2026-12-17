@@ -5,6 +5,7 @@ import {
   Car,
   Clock,
   Compass,
+  Lock,
   Plane,
   Plus,
   Send,
@@ -13,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { MagnetButton, SpotlightCard } from '../components/ReactBits';
-import { DEFAULT_LEGS, DEMO_PROFILES, useWayline } from '../context/WaylineContext';
+import { DEFAULT_LEGS, useWayline } from '../context/WaylineContext';
 import { waylineApi, type TransferInsight } from '../services/api';
 import type { JourneyLeg, MatchResult, TransportMode } from '../types/wayline';
 
@@ -27,12 +28,7 @@ const MODE_ICONS: Record<TransportMode, React.ReactNode> = {
 
 export const PlannerPage: React.FC = () => {
   const {
-    currentUserId,
-    switchProfile,
-    travellerName,
-    setTravellerName,
-    travellerTag,
-    setTravellerTag,
+    user,
     travelDate,
     setTravelDate,
     legs,
@@ -89,6 +85,7 @@ export const PlannerPage: React.FC = () => {
 
   const handleFindMatches = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
     if (!ageConfirmed) {
       setStatusMessage('Please confirm you are 18+ to use Wayline matching.');
       return;
@@ -99,9 +96,9 @@ export const PlannerPage: React.FC = () => {
       const origin = legs[0]?.from || 'Hyderabad';
       const destination = legs[legs.length - 1]?.to || 'Amritapuri';
       const payload = {
-        userId: currentUserId,
-        travellerName: travellerName.trim() || 'Aarav Sharma',
-        travellerTag: travellerTag.trim() || 'Traveller',
+        userId: user.userId,
+        travellerName: user.displayName,
+        travellerTag: user.travellerTag,
         origin,
         destination,
         travelDate,
@@ -153,7 +150,7 @@ export const PlannerPage: React.FC = () => {
   const handleCancelActiveJourney = async () => {
     if (!activeJourney) return;
     try {
-      await waylineApi.cancelJourney(activeJourney.journeyId, currentUserId);
+      await waylineApi.cancelJourney(activeJourney.journeyId);
       setActiveJourney(null);
       setMatches([]);
       await refreshJourneys();
@@ -185,6 +182,29 @@ export const PlannerPage: React.FC = () => {
     }
   };
 
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+        <SpotlightCard className="p-8 text-center">
+          <Lock className="mx-auto h-8 w-8 text-[#526075]" strokeWidth={1.5} />
+          <h1 className="mt-3 font-display text-2xl font-semibold text-[#162032]">
+            Sign in to plan journeys &amp; see matches
+          </h1>
+          <p className="mt-2 text-sm text-[#526075]">
+            Your itineraries and personal contact details are protected behind
+            authenticated sessions.
+          </p>
+          <Link
+            to="/auth"
+            className="mt-5 inline-block rounded-lg bg-[#0D6E52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0b5c45]"
+          >
+            Sign in or create account
+          </Link>
+        </SpotlightCard>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#DDE3EC] pb-6">
@@ -199,22 +219,11 @@ export const PlannerPage: React.FC = () => {
           </p>
         </div>
 
-        <div>
-          <label htmlFor="profile-switch" className="mb-1 block font-mono text-[11px] text-[#526075]">
-            Active traveller account
-          </label>
-          <select
-            id="profile-switch"
-            value={currentUserId}
-            onChange={(e) => switchProfile(e.target.value)}
-            className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-medium text-[#162032]"
-          >
-            {DEMO_PROFILES.map((p) => (
-              <option key={p.userId} value={p.userId}>
-                {p.name} ({p.tag})
-              </option>
-            ))}
-          </select>
+        <div className="rounded-lg border border-[#DDE3EC] bg-white px-3.5 py-2 text-right">
+          <div className="font-mono text-[11px] text-[#526075]">Signed in as</div>
+          <div className="text-xs font-semibold text-[#162032]">
+            {user.displayName} ({user.travellerTag})
+          </div>
         </div>
       </div>
 
@@ -244,31 +253,12 @@ export const PlannerPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label htmlFor="wl-name" className="mb-1 block text-xs font-medium text-[#526075]">
-                  Traveller name
-                </label>
-                <input
-                  id="wl-name"
-                  type="text"
-                  required
-                  value={travellerName}
-                  onChange={(e) => setTravellerName(e.target.value)}
-                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
-                />
-              </div>
-              <div>
-                <label htmlFor="wl-tag" className="mb-1 block text-xs font-medium text-[#526075]">
-                  Role / Campus
-                </label>
-                <input
-                  id="wl-tag"
-                  type="text"
-                  value={travellerTag}
-                  onChange={(e) => setTravellerTag(e.target.value)}
-                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
-                />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-2">
+                <span className="block text-[11px] text-[#526075]">Traveller</span>
+                <span className="text-sm font-medium text-[#162032]">
+                  {user.displayName} · {user.travellerTag}
+                </span>
               </div>
               <div>
                 <label htmlFor="wl-date" className="mb-1 block text-xs font-medium text-[#526075]">

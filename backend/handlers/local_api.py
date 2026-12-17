@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from typing import Optional
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from models.schemas import (
@@ -11,6 +11,9 @@ from models.schemas import (
     ConnectionUpdate,
     JourneyCreate,
     TravelTipCreate,
+    UserLogin,
+    UserPublic,
+    UserSignup,
 )
 from services.matching_engine import compute_transfer_layovers, find_matches_for_journey
 from services.sqlite_store import SQLiteStore
@@ -18,7 +21,7 @@ from services.sqlite_store import SQLiteStore
 app = FastAPI(
     title="Wayline API",
     description="Deterministic multi-modal partial-journey matching & transfer-point knowledge API",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -41,31 +44,85 @@ def get_store():
 _sqlite_store = SQLiteStore()
 
 
+def require_user(
+    authorization: Optional[str] = Header(default=None),
+) -> UserPublic:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    token = authorization.split(" ", 1)[1].strip()
+    db = get_store()
+    if not hasattr(db, "get_user_by_token"):
+        raise HTTPException(status_code=501, detail="Auth store not configured.")
+    user = db.get_user_by_token(token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid or expired session.")
+    return user
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "wayline-api", "storage": "sqlite"}
 
 
+@app.post("/auth/signup", status_code=201)
+def signup(payload: UserSignup):
+    if not payload.confirmAdult:
+        raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
+    if len(payload.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+    if not payload.safeContact.strip():
+        raise HTTPException(status_code=400, detail="Provide a safe contact handle (e.g. Telegram or campus meetup note).")
+    try:
+        return get_store().signup_user(payload).model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/auth/login")
+def login(payload: UserLogin):
+    auth = get_store().login_user(payload)
+    if not auth:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    return auth.model_dump()
+
+
+@app.get("/auth/me")
+def me(user: UserPublic = Depends(require_user)):
+    return user.model_dump()
+
+
 @app.get("/journeys")
-def list_journeys(userId: Optional[str] = None):
-    return [j.model_dump(by_alias=True) for j in get_store().list_journeys(userId)]
+def list_journeys(user: UserPublic = Depends(require_user)):
+    return [j.model_dump(by_alias=True) for j in get_store().list_journeys(user.userId)]
 
 
 @app.post("/journeys", status_code=201)
-def create_journey(payload: JourneyCreate):
+def create_journey(
+    payload: JourneyCreate,
+    user: UserPublic = Depends(require_user),
+):
     if not payload.confirmAdult:
         raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
     if not payload.legs:
         raise HTTPException(status_code=400, detail="Journey must include at least one leg.")
-    journey = get_store().create_journey(payload)
+    secured_payload = payload.model_copy(
+        update={
+            "userId": user.userId,
+            "travellerName": user.displayName,
+            "travellerTag": user.travellerTag,
+        }
+    )
+    journey = get_store().create_journey(secured_payload)
     return journey.model_dump(by_alias=True)
 
 
 @app.get("/journeys/{journey_id}")
-def get_journey(journey_id: str):
+def get_journey(journey_id: str, user: UserPublic = Depends(require_user)):
     journey = get_store().get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found")
+    if journey.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to view this private journey.")
     return journey.model_dump(by_alias=True)
 
 
@@ -73,29 +130,36 @@ def get_journey(journey_id: str):
 def update_journey(
     journey_id: str,
     payload: JourneyCreate,
-    x_user_id: Optional[str] = Header(default=None),
+    user: UserPublic = Depends(require_user),
 ):
     db = get_store()
     existing = db.get_journey(journey_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Journey not found")
-    if x_user_id and existing.userId != x_user_id:
-        raise HTTPException(status_code=403, detail="Not authorized to edit this journey")
-    updated = db.update_journey(journey_id, payload)
+    if existing.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to edit this journey.")
+    secured_payload = payload.model_copy(
+        update={
+            "userId": user.userId,
+            "travellerName": user.displayName,
+            "travellerTag": user.travellerTag,
+        }
+    )
+    updated = db.update_journey(journey_id, secured_payload)
     return updated.model_dump(by_alias=True)  # type: ignore[union-attr]
 
 
 @app.delete("/journeys/{journey_id}")
 def cancel_journey(
     journey_id: str,
-    x_user_id: Optional[str] = Header(default=None),
+    user: UserPublic = Depends(require_user),
 ):
     db = get_store()
     existing = db.get_journey(journey_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Journey not found")
-    if x_user_id and existing.userId != x_user_id:
-        raise HTTPException(status_code=403, detail="Not authorized to cancel this journey")
+    if existing.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to cancel this journey.")
     journey = db.cancel_journey(journey_id)
     return journey.model_dump(by_alias=True)  # type: ignore[union-attr]
 
@@ -105,13 +169,16 @@ def get_journey_matches(
     journey_id: str,
     toleranceMinutes: int = Query(default=45, ge=5, le=180),
     delayMinutes: int = Query(default=0, ge=0, le=180),
+    user: UserPublic = Depends(require_user),
 ):
     db = get_store()
     target = db.get_journey(journey_id)
     if not target:
         raise HTTPException(status_code=404, detail="Journey not found")
+    if target.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to view matches for this journey.")
 
-    blocked_ids = set(db.list_blocked_user_ids(target.userId)) if hasattr(db, "list_blocked_user_ids") else set()
+    blocked_ids = set(db.list_blocked_user_ids(user.userId))
     candidates = [j for j in db.list_journeys() if j.userId not in blocked_ids]
     matches = find_matches_for_journey(
         target,
@@ -126,11 +193,14 @@ def get_journey_matches(
 def get_transfer_insights(
     journey_id: str,
     delayMinutes: int = Query(default=0, ge=0, le=180),
+    user: UserPublic = Depends(require_user),
 ):
     db = get_store()
     target = db.get_journey(journey_id)
     if not target:
         raise HTTPException(status_code=404, detail="Journey not found")
+    if target.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized.")
     layovers = compute_transfer_layovers(target, delay_minutes=delayMinutes)
     enriched = []
     for lay in layovers:
@@ -143,54 +213,67 @@ def get_transfer_insights(
 
 
 @app.post("/connections", status_code=201)
-def create_connection(payload: ConnectionCreate):
-    if payload.requesterId == payload.receiverId:
+def create_connection(
+    payload: ConnectionCreate,
+    user: UserPublic = Depends(require_user),
+):
+    if payload.receiverId == user.userId:
         raise HTTPException(status_code=400, detail="Cannot connect with yourself.")
-    conn = get_store().create_connection(payload)
+    secured_payload = payload.model_copy(
+        update={
+            "requesterId": user.userId,
+            "requesterName": user.displayName,
+        }
+    )
+    conn = get_store().create_connection(secured_payload)
     return conn.model_dump()
 
 
 @app.get("/connections")
-def list_connections(userId: Optional[str] = None):
-    return [c.model_dump() for c in get_store().list_connections(userId)]
+def list_connections(user: UserPublic = Depends(require_user)):
+    return [c.model_dump() for c in get_store().list_connections(user.userId)]
 
 
 @app.patch("/connections/{connection_id}")
 def update_connection(
     connection_id: str,
     payload: ConnectionUpdate,
-    x_user_id: Optional[str] = Header(default=None),
+    user: UserPublic = Depends(require_user),
 ):
     db = get_store()
-    if hasattr(db, "get_connection"):
-        existing = db.get_connection(connection_id)
-        if not existing:
-            raise HTTPException(status_code=404, detail="Connection not found")
-        if x_user_id:
-            if payload.status in ("accepted", "declined") and existing.receiverId != x_user_id:
-                raise HTTPException(status_code=403, detail="Only the receiver can accept or decline.")
-            if payload.status == "withdrawn" and existing.requesterId != x_user_id:
-                raise HTTPException(status_code=403, detail="Only the requester can withdraw.")
+    existing = db.get_connection(connection_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    if payload.status in ("accepted", "declined") and existing.receiverId != user.userId:
+        raise HTTPException(status_code=403, detail="Only the receiver can accept or decline.")
+    if payload.status == "withdrawn" and existing.requesterId != user.userId:
+        raise HTTPException(status_code=403, detail="Only the requester can withdraw.")
+    if payload.status == "disconnected" and user.userId not in (existing.requesterId, existing.receiverId):
+        raise HTTPException(status_code=403, detail="Not authorized to disconnect.")
     conn = db.update_connection(connection_id, payload.status)
     if not conn:
         raise HTTPException(status_code=404, detail="Connection not found")
+    # Return mutual-consent peerSafeContact if accepted
+    if conn.status == "accepted":
+        peer_id = conn.receiverId if conn.requesterId == user.userId else conn.requesterId
+        conn.peerSafeContact = db.get_safe_contact(peer_id)
+    else:
+        conn.peerSafeContact = None
     return conn.model_dump()
 
 
 @app.post("/blocks", status_code=201)
-def block_user(payload: BlockCreate):
-    db = get_store()
-    if hasattr(db, "block_user"):
-        db.block_user(payload.blockerId, payload.blockedUserId, payload.reason)
+def block_user(
+    payload: BlockCreate,
+    user: UserPublic = Depends(require_user),
+):
+    get_store().block_user(user.userId, payload.blockedUserId, payload.reason)
     return {"status": "blocked", "blockedUserId": payload.blockedUserId}
 
 
 @app.get("/blocks")
-def list_blocks(userId: str):
-    db = get_store()
-    if hasattr(db, "list_blocked_user_ids"):
-        return {"blockedUserIds": db.list_blocked_user_ids(userId)}
-    return {"blockedUserIds": []}
+def list_blocks(user: UserPublic = Depends(require_user)):
+    return {"blockedUserIds": get_store().list_blocked_user_ids(user.userId)}
 
 
 @app.get("/tips")
@@ -212,8 +295,17 @@ def get_location_tips(
 
 
 @app.post("/tips", status_code=201)
-def create_tip(payload: TravelTipCreate):
-    tip = get_store().create_tip(payload)
+def create_tip(
+    payload: TravelTipCreate,
+    user: UserPublic = Depends(require_user),
+):
+    secured = payload.model_copy(
+        update={
+            "authorId": user.userId,
+            "authorName": user.displayName,
+        }
+    )
+    tip = get_store().create_tip(secured)
     return tip.model_dump()
 
 
