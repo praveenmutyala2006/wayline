@@ -1,9 +1,11 @@
 import type {
   AuthResponse,
+  ChatMessage,
   Connection,
   Journey,
   JourneyLeg,
   MatchResult,
+  SafetyShare,
   TravelTip,
   UserPublic,
 } from '../types/wayline';
@@ -121,12 +123,21 @@ export const waylineApi = {
     }),
   updateConnection: (
     connectionId: string,
-    status: 'accepted' | 'declined' | 'withdrawn' | 'disconnected'
+    status: 'accepted' | 'declined' | 'queued' | 'withdrawn' | 'disconnected'
   ) =>
     request<Connection>(`/connections/${connectionId}`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  listMessages: (connectionId: string) =>
+    request<ChatMessage[]>(`/connections/${connectionId}/messages`),
+  sendMessage: (connectionId: string, body: string) =>
+    request<ChatMessage>(`/connections/${connectionId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  createSafetyShare: (journeyId: string) =>
+    request<SafetyShare>(`/journeys/${journeyId}/safety-share`, { method: 'POST' }),
   listTips: (params?: { location?: string; category?: string; maxMinutes?: number }) => {
     const qs = new URLSearchParams();
     if (params?.location) qs.set('location', params.location);

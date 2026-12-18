@@ -78,7 +78,7 @@ export interface Connection {
   journeyId: string;
   targetJourneyId: string;
   matchedSegment: MatchedSegment;
-  status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'disconnected';
+  status: 'pending' | 'accepted' | 'declined' | 'queued' | 'withdrawn' | 'disconnected';
   createdAt: string;
   peerSafeContact?: string | null;
 }
@@ -108,4 +108,21 @@ export interface TravelTip {
   lastObservedAt: string;
   helpfulCount: number;
   estimatedMinutesNeeded: number;
+}
+
+export interface ChatMessage {
+  messageId: string;
+  connectionId: string;
+  senderId: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SafetyShare {
+  shareId: string;
+  journeyId: string;
+  sharePath: string;
+  hubSummary: string;
+  expiresAt: string;
 }

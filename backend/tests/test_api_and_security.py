@@ -208,3 +208,111 @@ def test_mutual_consent_privacy_lock_and_block(tmp_path: Path):
     )
     assert disc.status_code == 200
     assert disc.json()["peerSafeContact"] is None
+
+
+def test_three_way_handshake_queue_chat_and_safety_share(tmp_path: Path):
+    client = _client(tmp_path)
+    aarav = client.post("/auth/login", json={"email": "aarav@wayline.demo", "password": "wayline-demo-2026"}).json()
+    rohan = client.post("/auth/login", json={"email": "rohan@wayline.demo", "password": "wayline-demo-2026"}).json()
+    ananya = client.post("/auth/login", json={"email": "ananya@wayline.demo", "password": "wayline-demo-2026"}).json()
+
+    # 1. Create Aarav's journey & safety share link
+    created = client.post(
+        "/journeys",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+        json={
+            "userId": aarav["user"]["userId"],
+            "travellerName": aarav["user"]["displayName"],
+            "origin": "Hyderabad",
+            "destination": "Kayamkulam",
+            "travelDate": "2026-12-22",
+            "confirmAdult": True,
+            "legs": [
+                {
+                    "legId": "l1",
+                    "mode": "train",
+                    "from": "Kochi",
+                    "to": "Kayamkulam",
+                    "serviceId": "16305-ERS",
+                    "departureTime": "12:00",
+                    "arrivalTime": "14:30",
+                }
+            ],
+        },
+    )
+    jid = created.json()["journeyId"]
+    share_res = client.post(
+        f"/journeys/{jid}/safety-share",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+    )
+    assert share_res.status_code == 201
+    share_id = share_res.json()["shareId"]
+    assert client.get(f"/safety-share/{share_id}").status_code == 200
+
+    # 2. 3-way handshake: Aarav -> Rohan (pending -> queued -> accepted)
+    conn_res = client.post(
+        "/connections",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+        json={
+            "requesterId": aarav["user"]["userId"],
+            "requesterName": aarav["user"]["displayName"],
+            "receiverId": rohan["user"]["userId"],
+            "receiverName": rohan["user"]["displayName"],
+            "journeyId": jid,
+            "targetJourneyId": "j_seed_rohan",
+            "matchedSegment": {
+                "from": "Kochi",
+                "to": "Kayamkulam",
+                "mode": "train",
+                "overlapStart": "12:00",
+                "overlapEnd": "14:30",
+                "estimatedMinutes": 150,
+                "matchType": "exact_service",
+                "reasons": ["Same train service"],
+            },
+        },
+    )
+    assert conn_res.status_code == 201
+    cid = conn_res.json()["connectionId"]
+
+    # Chat blocked before acceptance
+    assert (
+        client.post(
+            f"/connections/{cid}/messages",
+            headers={"Authorization": f"Bearer {aarav['token']}"},
+            json={"body": "Hi before accept"},
+        ).status_code
+        == 403
+    )
+
+    # Receiver can queue
+    q_res = client.patch(
+        f"/connections/{cid}",
+        headers={"Authorization": f"Bearer {rohan['token']}"},
+        json={"status": "queued"},
+    )
+    assert q_res.status_code == 200
+    assert q_res.json()["status"] == "queued"
+
+    # Receiver accepts -> chat unlocks for participants, blocked for outsider Ananya
+    assert (
+        client.patch(
+            f"/connections/{cid}",
+            headers={"Authorization": f"Bearer {rohan['token']}"},
+            json={"status": "accepted"},
+        ).status_code
+        == 200
+    )
+    msg_res = client.post(
+        f"/connections/{cid}/messages",
+        headers={"Authorization": f"Bearer {aarav['token']}"},
+        json={"body": "Meet at Kochi Gate 1?"},
+    )
+    assert msg_res.status_code == 201
+    assert (
+        client.get(
+            f"/connections/{cid}/messages",
+            headers={"Authorization": f"Bearer {ananya['token']}"},
+        ).status_code
+        == 403
+    )

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Sparkles, Clock } from 'lucide-react';
+import { Plus, Trash2, Sparkles, Clock, Shield, Share2, Users, Wallet } from 'lucide-react';
 import { useWayline, DEFAULT_LEGS } from '../context/WaylineContext';
-import type { JourneyLeg, MatchResult, TransportMode } from '../types/wayline';
+import type { JourneyLeg, MatchResult, SafetyShare, TransportMode } from '../types/wayline';
 import type { TransferInsight } from '../services/api';
 import { waylineApi } from '../services/api';
+import { GlobePinpoint } from '../components/GlobePinpoint';
 import {
   JourneyTimeline,
   CompanionComparisonTable,
@@ -46,6 +47,10 @@ export function PlannerPage() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [transferInsights, setTransferInsights] = useState<TransferInsight[]>([]);
+  const [radiusKm, setRadiusKm] = useState(50);
+  const [budgetMax, setBudgetMax] = useState(1500);
+  const [companionsNeeded, setCompanionsNeeded] = useState('1–2');
+  const [safetyShare, setSafetyShare] = useState<SafetyShare | null>(null);
 
   useEffect(() => {
     if (!activeJourney?.journeyId || !user) {
@@ -323,9 +328,84 @@ export function PlannerPage() {
             <h2 className="text-sm font-semibold text-[var(--color-fg)] mb-4">Journey timeline preview</h2>
             <JourneyTimeline legs={legs} />
           </div>
+
+          <GlobePinpoint radiusKm={radiusKm} />
         </section>
 
         <section className="space-y-6">
+          {/* Step 3 Constraints: Masked Radius, Budget, Wait & Companion Range */}
+          <div className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-3">
+            <div>
+              <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                <Shield className="size-3 text-[var(--color-success)]" /> Masked radius:{' '}
+                <strong className="text-[var(--color-fg)]">{radiusKm} km</strong>
+              </label>
+              <input
+                type="range"
+                min={10}
+                max={150}
+                step={5}
+                value={radiusKm}
+                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                className="w-full accent-[var(--color-accent)]"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                <Wallet className="size-3 text-[var(--color-accent-2)]" /> Approx budget:{' '}
+                <strong className="text-[var(--color-fg)]">₹{budgetMax}</strong>
+              </label>
+              <input
+                type="range"
+                min={300}
+                max={5000}
+                step={100}
+                value={budgetMax}
+                onChange={(e) => setBudgetMax(Number(e.target.value))}
+                className="w-full accent-[var(--color-accent-2)]"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                <Users className="size-3 text-[var(--color-accent-3)]" /> Companions needed
+              </label>
+              <select
+                value={companionsNeeded}
+                onChange={(e) => setCompanionsNeeded(e.target.value)}
+                className="w-full rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-2.5 py-1.5 text-xs"
+              >
+                <option value="1">1 companion</option>
+                <option value="1–2">1–2 companions</option>
+                <option value="2–4">2–4 group</option>
+              </select>
+            </div>
+          </div>
+
+          {activeJourney && user && (
+            <div className="depth relative flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--color-surface)] p-4">
+              <div className="text-xs">
+                <p className="font-semibold text-[var(--color-fg)]">Friends & Family Live Corridor Share</p>
+                <p className="text-[var(--color-muted)]">
+                  {safetyShare
+                    ? `Active link: ${safetyShare.sharePath} (${safetyShare.hubSummary})`
+                    : 'Generate a read-only corridor link for trusted friends or family.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await waylineApi.createSafetyShare(activeJourney.journeyId);
+                  setSafetyShare(res);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--color-accent)]"
+              >
+                <Share2 className="size-3.5" /> {safetyShare ? 'Refresh safety link' : 'Share with family'}
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[var(--color-fg)]">
               2. Companion comparisons ({matches.length})

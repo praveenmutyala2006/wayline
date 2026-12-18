@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from models.schemas import (
     BlockCreate,
+    ChatMessageCreate,
     ConnectionCreate,
     ConnectionUpdate,
     JourneyCreate,
@@ -244,8 +245,8 @@ def update_connection(
     existing = db.get_connection(connection_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Connection not found")
-    if payload.status in ("accepted", "declined") and existing.receiverId != user.userId:
-        raise HTTPException(status_code=403, detail="Only the receiver can accept or decline.")
+    if payload.status in ("accepted", "declined", "queued") and existing.receiverId != user.userId:
+        raise HTTPException(status_code=403, detail="Only the receiver can accept, decline, or queue.")
     if payload.status == "withdrawn" and existing.requesterId != user.userId:
         raise HTTPException(status_code=403, detail="Only the requester can withdraw.")
     if payload.status == "disconnected" and user.userId not in (existing.requesterId, existing.receiverId):
@@ -315,3 +316,61 @@ def vote_tip_helpful(tip_id: str):
     if not tip:
         raise HTTPException(status_code=404, detail="Tip not found")
     return tip.model_dump()
+
+
+@app.get("/connections/{connection_id}/messages")
+def list_connection_messages(
+    connection_id: str,
+    user: UserPublic = Depends(require_user),
+):
+    db = get_store()
+    conn = db.get_connection(connection_id)
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    if user.userId not in (conn.requesterId, conn.receiverId):
+        raise HTTPException(status_code=403, detail="Not authorized to read messages.")
+    if conn.status != "accepted":
+        raise HTTPException(status_code=403, detail="Chat unlocks only after mutual acceptance.")
+    return [m.model_dump() for m in db.list_messages(connection_id)]
+
+
+@app.post("/connections/{connection_id}/messages", status_code=201)
+def send_connection_message(
+    connection_id: str,
+    payload: ChatMessageCreate,
+    user: UserPublic = Depends(require_user),
+):
+    db = get_store()
+    conn = db.get_connection(connection_id)
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    if user.userId not in (conn.requesterId, conn.receiverId):
+        raise HTTPException(status_code=403, detail="Not authorized to send messages.")
+    if conn.status != "accepted":
+        raise HTTPException(status_code=403, detail="Chat unlocks only after mutual acceptance.")
+    msg = db.add_message(connection_id, user.userId, user.displayName, payload.body)
+    return msg.model_dump()
+
+
+@app.post("/journeys/{journey_id}/safety-share", status_code=201)
+def create_safety_share(
+    journey_id: str,
+    user: UserPublic = Depends(require_user),
+):
+    db = get_store()
+    journey = db.get_journey(journey_id)
+    if not journey:
+        raise HTTPException(status_code=404, detail="Journey not found")
+    if journey.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to share this journey.")
+    hub_summary = f"{journey.origin} -> {' -> '.join(l.to_loc for l in journey.legs)} ({journey.travelDate})"
+    share = db.create_safety_share(journey_id, user.userId, hub_summary)
+    return share.model_dump()
+
+
+@app.get("/safety-share/{share_id}")
+def get_safety_share(share_id: str):
+    share = get_store().get_safety_share(share_id)
+    if not share:
+        raise HTTPException(status_code=404, detail="Safety share link not found")
+    return share

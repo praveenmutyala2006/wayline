@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 TransportMode = Literal["flight", "train", "bus", "auto", "cab"]
 JourneyStatus = Literal["active", "cancelled"]
-ConnectionStatus = Literal["pending", "accepted", "declined", "withdrawn", "disconnected"]
+ConnectionStatus = Literal["pending", "accepted", "declined", "queued", "withdrawn", "disconnected"]
 TipCategory = Literal[
     "food",
     "waiting",
@@ -103,7 +103,28 @@ class Connection(ConnectionCreate):
 
 
 class ConnectionUpdate(BaseModel):
-    status: Literal["accepted", "declined", "withdrawn", "disconnected"]
+    status: Literal["accepted", "declined", "queued", "withdrawn", "disconnected"]
+
+
+class ChatMessageCreate(BaseModel):
+    body: str = Field(..., min_length=1, max_length=500)
+
+
+class ChatMessage(BaseModel):
+    messageId: str
+    connectionId: str
+    senderId: str
+    senderName: str
+    body: str
+    createdAt: str
+
+
+class SafetyShareResponse(BaseModel):
+    shareId: str
+    journeyId: str
+    sharePath: str
+    hubSummary: str
+    expiresAt: str
 
 
 class TravelTipCreate(BaseModel):

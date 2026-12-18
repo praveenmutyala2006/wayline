@@ -12,10 +12,12 @@ from typing import Optional
 
 from models.schemas import (
     AuthResponse,
+    ChatMessage,
     Connection,
     ConnectionCreate,
     Journey,
     JourneyCreate,
+    SafetyShareResponse,
     TravelTip,
     TravelTipCreate,
     UserLogin,
@@ -113,6 +115,25 @@ class SQLiteStore:
                 CREATE TABLE IF NOT EXISTS sessions (
                     token TEXT PRIMARY KEY,
                     userId TEXT NOT NULL,
+                    expiresAt TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS messages (
+                    messageId TEXT PRIMARY KEY,
+                    connectionId TEXT NOT NULL,
+                    senderId TEXT NOT NULL,
+                    senderName TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    createdAt TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_messages_conn ON messages(connectionId);
+
+                CREATE TABLE IF NOT EXISTS safety_shares (
+                    shareId TEXT PRIMARY KEY,
+                    journeyId TEXT NOT NULL,
+                    userId TEXT NOT NULL,
+                    hubSummary TEXT NOT NULL,
+                    createdAt TEXT NOT NULL,
                     expiresAt TEXT NOT NULL
                 );
                 """
@@ -617,3 +638,73 @@ class SQLiteStore:
                 helpfulCount=row["helpfulCount"],
                 estimatedMinutesNeeded=row["estimatedMinutesNeeded"],
             )
+
+    def list_messages(self, connection_id: str) -> list[ChatMessage]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM messages WHERE connectionId = ? ORDER BY rowid ASC",
+                (connection_id,),
+            ).fetchall()
+            return [
+                ChatMessage(
+                    messageId=r["messageId"],
+                    connectionId=r["connectionId"],
+                    senderId=r["senderId"],
+                    senderName=r["senderName"],
+                    body=r["body"],
+                    createdAt=r["createdAt"],
+                )
+                for r in rows
+            ]
+
+    def add_message(self, connection_id: str, sender_id: str, sender_name: str, body: str) -> ChatMessage:
+        msg = ChatMessage(
+            messageId=f"msg_{uuid.uuid4().hex[:8]}",
+            connectionId=connection_id,
+            senderId=sender_id,
+            senderName=sender_name,
+            body=body.strip(),
+            createdAt=datetime.now(timezone.utc).isoformat(),
+        )
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO messages (messageId, connectionId, senderId, senderName, body, createdAt)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (msg.messageId, msg.connectionId, msg.senderId, msg.senderName, msg.body, msg.createdAt),
+            )
+        return msg
+
+    def create_safety_share(self, journey_id: str, user_id: str, hub_summary: str) -> SafetyShareResponse:
+        sid = f"share_{uuid.uuid4().hex[:10]}"
+        now = datetime.now(timezone.utc)
+        expires = (now + timedelta(hours=24)).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO safety_shares (shareId, journeyId, userId, hubSummary, createdAt, expiresAt)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (sid, journey_id, user_id, hub_summary, now.isoformat(), expires),
+            )
+        return SafetyShareResponse(
+            shareId=sid,
+            journeyId=journey_id,
+            sharePath=f"/safety/{sid}",
+            hubSummary=hub_summary,
+            expiresAt=expires,
+        )
+
+    def get_safety_share(self, share_id: str) -> Optional[dict]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM safety_shares WHERE shareId = ?", (share_id,)).fetchone()
+            if not row:
+                return None
+            return {
+                "shareId": row["shareId"],
+                "journeyId": row["journeyId"],
+                "hubSummary": row["hubSummary"],
+                "expiresAt": row["expiresAt"],
+                "createdAt": row["createdAt"],
+            }

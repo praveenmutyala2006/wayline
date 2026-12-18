@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import NetImport from 'vanta/dist/vanta.net.min';
 import { RouteCorridor3D } from '../components/RouteCorridor3D';
 import { ScrollytellingSection } from '../components/ScrollytellingSection';
+import { GlobePinpoint } from '../components/GlobePinpoint';
 import CountUp from '../components/motion/CountUp';
 import SplitText from '../components/motion/SplitText';
 import { gsap, prefersReduced, useGSAP } from '../lib/gsap';
@@ -369,6 +370,63 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
 
       {/* 4. SCROLLYTELING CONVERGENCE + 4-RULE INTERACTIVE EXPLORER */}
       <ScrollytellingSection />
+
+      {/* 4.5. 4-STEP PRIVACY-FIRST FLOW + 3D GLOBE PINPOINT */}
+      <section className="border-t border-[var(--color-line)] py-20 sm:py-28">
+        <div className="mx-auto max-w-[1180px] px-6 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] items-center">
+          <div className="space-y-6">
+            <div>
+              <p className="text-sm font-medium text-[var(--color-accent)]">Privacy-first workflow</p>
+              <h2 className="mt-2 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
+                Pinpoint your hub. Keep your profile bias-free.
+              </h2>
+              <p className="mt-4 text-base text-[var(--color-muted)] leading-relaxed">
+                No public karma, no likes/dislikes, and no looks-based filtering. Match strictly by masked 50km corridor, budget, wait window, and a 3-way handshake.
+              </p>
+            </div>
+
+            <ol className="space-y-3">
+              {[
+                {
+                  step: '01',
+                  title: 'Pseudonymous @tag profile',
+                  desc: 'Unique @tag and display name only. Age/gender reserved for verification—never public rating or karma.',
+                },
+                {
+                  step: '02',
+                  title: '3D Globe + Pinpoint Me (50km masked)',
+                  desc: 'Pinpoints your nearest transit hub inside a 50km masked radius; exact coordinates are never broadcast.',
+                },
+                {
+                  step: '03',
+                  title: 'Budget, wait window & companion range',
+                  desc: 'Adjust radius (10–150km), approximate fare budget, wait tolerance, and group size.',
+                },
+                {
+                  step: '04',
+                  title: '3-Way Handshake + Negotiation Chat',
+                  desc: 'Broadcast intent → Companion agrees → You Accept, Reject, or Queue → Unlock chat & family safety share.',
+                },
+              ].map((item) => (
+                <li
+                  key={item.step}
+                  className="depth relative flex items-start gap-3.5 rounded-[14px] bg-[var(--color-surface)] p-4"
+                >
+                  <span className="font-mono text-xs font-semibold text-[var(--color-accent)] mt-0.5">
+                    {item.step}
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--color-fg)]">{item.title}</p>
+                    <p className="mt-0.5 text-xs text-[var(--color-muted)]">{item.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <GlobePinpoint radiusKm={50} />
+        </div>
+      </section>
 
       {/* 5. RANKED SCOREBOARD */}
       <section className="border-t border-[var(--color-line)] py-20 sm:py-28">
