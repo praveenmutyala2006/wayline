@@ -34,11 +34,17 @@ app.add_middleware(
 )
 
 
-def get_store():
-    if os.getenv("USE_DYNAMODB", "").lower() == "true":
-        from services.dynamo_store import DynamoDBStore
+_dynamo_store = None
 
-        return DynamoDBStore()
+
+def get_store():
+    global _dynamo_store
+    if os.getenv("USE_DYNAMODB", "").lower() == "true" or os.getenv("JOURNEYS_TABLE"):
+        if _dynamo_store is None:
+            from services.dynamo_store import DynamoDBStore
+
+            _dynamo_store = DynamoDBStore()
+        return _dynamo_store
     return _sqlite_store
 
 
