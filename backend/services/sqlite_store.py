@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sqlite3
 import uuid
@@ -158,6 +160,40 @@ class SQLiteStore:
         dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), s.encode("utf-8"), 100_000)
         return f"{s}${dk.hex()}"
 
+    def _token_secret(self) -> bytes:
+        return os.getenv("WAYLINE_TOKEN_SECRET", "wayline-winter-hacks-2026-hmac-key").encode("utf-8")
+
+    def _issue_token(self, user: UserPublic) -> str:
+        payload = user.model_dump()
+        payload["exp"] = int((datetime.now(timezone.utc) + timedelta(days=7)).timestamp())
+        raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+        b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+        sig = hmac.new(self._token_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{b64}.{sig}"
+
+    def _verify_stateless_token(self, token: str) -> Optional[UserPublic]:
+        if "." not in token:
+            return None
+        try:
+            b64, sig = token.split(".", 1)
+            expected = hmac.new(self._token_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected):
+                return None
+            padded = b64 + "=" * (-len(b64) % 4)
+            data = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            if int(data.get("exp", 0)) < int(datetime.now(timezone.utc).timestamp()):
+                return None
+            return UserPublic(
+                userId=data["userId"],
+                email=data["email"],
+                displayName=data["displayName"],
+                publicHandle=data.get("publicHandle", "@wayline"),
+                travellerTag=data["travellerTag"],
+                safeContact=data["safeContact"],
+            )
+        except Exception:
+            return None
+
     def _verify_password(self, password: str, stored: str) -> bool:
         try:
             salt, expected = stored.split("$", 1)
@@ -269,23 +305,21 @@ class SQLiteStore:
                     now_iso,
                 ),
             )
-            token = secrets.token_urlsafe(32)
-            expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
-            conn.execute(
-                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
-                (token, uid, expires),
-            )
-        return AuthResponse(
-            token=token,
-            user=UserPublic(
+            user_pub = UserPublic(
                 userId=uid,
                 email=email,
                 displayName=payload.displayName.strip(),
                 publicHandle=public_handle,
                 travellerTag=payload.travellerTag.strip(),
                 safeContact=payload.safeContact.strip(),
-            ),
-        )
+            )
+            token = self._issue_token(user_pub)
+            expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+            conn.execute(
+                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                (token, uid, expires),
+            )
+        return AuthResponse(token=token, user=user_pub)
 
     def login_user(self, payload: UserLogin) -> Optional[AuthResponse]:
         email = payload.email.strip().lower()
@@ -293,24 +327,22 @@ class SQLiteStore:
             row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
             if not row or not self._verify_password(payload.password, row["passwordHash"]):
                 return None
-            token = secrets.token_urlsafe(32)
+            handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
+            user_pub = UserPublic(
+                userId=row["userId"],
+                email=row["email"],
+                displayName=row["displayName"],
+                publicHandle=handle,
+                travellerTag=row["travellerTag"],
+                safeContact=row["safeContact"],
+            )
+            token = self._issue_token(user_pub)
             expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
             conn.execute(
                 "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
                 (token, row["userId"], expires),
             )
-            handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
-            return AuthResponse(
-                token=token,
-                user=UserPublic(
-                    userId=row["userId"],
-                    email=row["email"],
-                    displayName=row["displayName"],
-                    publicHandle=handle,
-                    travellerTag=row["travellerTag"],
-                    safeContact=row["safeContact"],
-                ),
-            )
+            return AuthResponse(token=token, user=user_pub)
 
     def get_user_by_token(self, token: str) -> Optional[UserPublic]:
         with self._connect() as conn:
@@ -323,7 +355,7 @@ class SQLiteStore:
                 (token, datetime.now(timezone.utc).isoformat()),
             ).fetchone()
             if not row:
-                return None
+                return self._verify_stateless_token(token)
             handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
             return UserPublic(
                 userId=row["userId"],

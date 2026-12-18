@@ -188,32 +188,8 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             </p>
 
             <h1 className="mt-5 text-balance text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[58px] lg:text-[68px]">
-              <span className="block pb-2 -mb-2">
-                <SplitText
-                  text="Find the part"
-                  tag="span"
-                  trigger="load"
-                  splitType="chars"
-                  effect="rise"
-                  delay={16}
-                  duration={0.7}
-                  textAlign="left"
-                  className="text-[var(--color-fg)]"
-                />
-              </span>
-              <span className="block pb-2 -mb-2 text-[var(--color-accent)]">
-                <SplitText
-                  text="of the trip you share."
-                  tag="span"
-                  trigger="load"
-                  splitType="chars"
-                  effect="rise"
-                  delay={10}
-                  duration={0.7}
-                  textAlign="left"
-                  className="text-[var(--color-accent)]"
-                />
-              </span>
+              <span className="block text-[var(--color-fg)]">Find the part</span>
+              <span className="block text-[var(--color-accent)]">of the trip you share.</span>
             </h1>
 
             <p className="mt-6 max-w-[540px] text-pretty text-[17px] leading-relaxed text-[var(--color-muted)] sm:text-[18px]">
