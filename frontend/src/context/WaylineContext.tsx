@@ -52,9 +52,12 @@ interface WaylineContextValue {
     email: string;
     password: string;
     displayName: string;
+    publicHandle?: string;
     travellerTag: string;
     safeContact: string;
     confirmAdult: boolean;
+    age?: number;
+    gender?: string;
   }) => Promise<void>;
   logout: () => void;
   travelDate: string;
@@ -144,9 +147,12 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     email: string;
     password: string;
     displayName: string;
+    publicHandle?: string;
     travellerTag: string;
     safeContact: string;
     confirmAdult: boolean;
+    age?: number;
+    gender?: string;
   }) => {
     const auth = await waylineApi.signup(payload);
     setAuthToken(auth.token);

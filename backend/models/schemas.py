@@ -39,6 +39,12 @@ class JourneyCreate(BaseModel):
     destination: str
     travelDate: str  # YYYY-MM-DD
     confirmAdult: bool = True
+    radiusKm: int = Field(default=50, ge=5, le=250)
+    budgetMax: int = Field(default=5000, ge=100, le=100000)
+    maxWaitMinutes: int = Field(default=60, ge=5, le=240)
+    companionsMin: int = Field(default=1, ge=1, le=10)
+    companionsMax: int = Field(default=3, ge=1, le=10)
+    visitablePlaces: list[str] = Field(default_factory=list)
     legs: list[JourneyLeg]
 
 
@@ -154,9 +160,12 @@ class UserSignup(BaseModel):
     email: str
     password: str
     displayName: str
+    publicHandle: Optional[str] = None
     travellerTag: str = "Student Traveller"
     safeContact: str
     confirmAdult: bool = False
+    age: int = 18
+    gender: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -168,6 +177,7 @@ class UserPublic(BaseModel):
     userId: str
     email: str
     displayName: str
+    publicHandle: str = "@wayline"
     travellerTag: str
     safeContact: str
 

@@ -316,3 +316,90 @@ def test_three_way_handshake_queue_chat_and_safety_share(tmp_path: Path):
         ).status_code
         == 403
     )
+
+
+def test_unique_handle_blind_profile_and_step3_filters(tmp_path: Path):
+    client = _client(tmp_path)
+
+    # 1. Age < 18 rejected even if confirmAdult=True
+    underage = client.post(
+        "/auth/signup",
+        json={
+            "email": "kid@wayline.demo",
+            "password": "StrongPassword123!",
+            "displayName": "Kid",
+            "publicHandle": "@kid_test",
+            "safeContact": "@kid",
+            "confirmAdult": True,
+            "age": 16,
+        },
+    )
+    assert underage.status_code == 400
+
+    # 2. Unique @handle enforced (409 on duplicate)
+    u1 = client.post(
+        "/auth/signup",
+        json={
+            "email": "u1@wayline.demo",
+            "password": "StrongPassword123!",
+            "displayName": "User One",
+            "publicHandle": "@unique_one",
+            "safeContact": "@u1",
+            "confirmAdult": True,
+            "age": 21,
+            "gender": "Non-binary",
+        },
+    )
+    assert u1.status_code == 201
+    assert u1.json()["user"]["publicHandle"] == "@unique_one"
+    assert "age" not in u1.json()["user"]
+    assert "gender" not in u1.json()["user"]
+
+    dup = client.post(
+        "/auth/signup",
+        json={
+            "email": "u2@wayline.demo",
+            "password": "StrongPassword123!",
+            "displayName": "User Two",
+            "publicHandle": "unique_one",
+            "safeContact": "@u2",
+            "confirmAdult": True,
+            "age": 22,
+        },
+    )
+    assert dup.status_code == 409
+
+    # 3. Step 3 companion range filter: companionsMin=4..5 excludes default 1..3 candidates
+    tok = u1.json()["token"]
+    uid = u1.json()["user"]["userId"]
+    j_res = client.post(
+        "/journeys",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={
+            "userId": uid,
+            "travellerName": "User One",
+            "origin": "Hyderabad",
+            "destination": "Kayamkulam",
+            "travelDate": "2026-12-22",
+            "confirmAdult": True,
+            "radiusKm": 50,
+            "budgetMax": 1200,
+            "companionsMin": 4,
+            "companionsMax": 5,
+            "legs": [
+                {
+                    "legId": "l1",
+                    "mode": "train",
+                    "from": "Kochi",
+                    "to": "Kayamkulam",
+                    "serviceId": "16305-ERS",
+                    "departureTime": "12:00",
+                    "arrivalTime": "14:30",
+                }
+            ],
+        },
+    )
+    assert j_res.status_code == 201
+    jid = j_res.json()["journeyId"]
+    matches = client.get(f"/journeys/{jid}/matches", headers={"Authorization": f"Bearer {tok}"}).json()
+    assert matches == []

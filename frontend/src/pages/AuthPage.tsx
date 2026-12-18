@@ -9,10 +9,13 @@ export function AuthPage() {
 
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [displayName, setDisplayName] = useState('');
+  const [publicHandle, setPublicHandle] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [travellerTag, setTravellerTag] = useState('B.Tech · Amritapuri');
   const [safeContact, setSafeContact] = useState('');
+  const [age, setAge] = useState(21);
+  const [gender, setGender] = useState('');
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -25,18 +28,21 @@ export function AuthPage() {
       if (mode === 'login') {
         await loginWithCredentials(email, password);
       } else {
-        if (!confirmAdult) {
-          setError('You must confirm you are 18+ years old.');
+        if (!confirmAdult || age < 18) {
+          setError('You must be 18+ years old.');
           setLoading(false);
           return;
         }
         await signupAccount({
           displayName,
+          publicHandle: publicHandle || undefined,
           email,
           password,
           travellerTag,
           safeContact: safeContact || email,
           confirmAdult,
+          age,
+          gender: gender || undefined,
         });
       }
       navigate('/plan');
@@ -102,7 +108,19 @@ export function AuthPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                  Public @tag (Unique)
+                </label>
+                <input
+                  required
+                  value={publicHandle}
+                  onChange={(e) => setPublicHandle(e.target.value)}
+                  placeholder="@aarav_hyd"
+                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
+                />
+              </div>
               <div>
                 <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Full name</label>
                 <input
@@ -148,16 +166,43 @@ export function AuthPage() {
 
           {mode === 'signup' && (
             <>
-              <div>
-                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                  Contact handle (locked until accepted)
-                </label>
-                <input
-                  value={safeContact}
-                  onChange={(e) => setSafeContact(e.target.value)}
-                  placeholder="@telegram or phone"
-                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
-                />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                    Age (18+ verification)
+                  </label>
+                  <input
+                    type="number"
+                    min={18}
+                    max={100}
+                    required
+                    value={age}
+                    onChange={(e) => setAge(Number(e.target.value))}
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                    Gender (private, verification only)
+                  </label>
+                  <input
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                    Contact handle (locked)
+                  </label>
+                  <input
+                    value={safeContact}
+                    onChange={(e) => setSafeContact(e.target.value)}
+                    placeholder="@telegram or phone"
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
 
               <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
@@ -167,7 +212,7 @@ export function AuthPage() {
                   onChange={(e) => setConfirmAdult(e.target.checked)}
                   className="accent-[var(--color-accent)]"
                 />
-                I confirm I am 18+ years old.
+                I confirm I am 18+ years old (no public karma, likes, or photos used for ranking).
               </label>
             </>
           )}

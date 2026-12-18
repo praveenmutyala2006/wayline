@@ -9,6 +9,7 @@ import { PlannerPage } from './pages/PlannerPage';
 import { HubsPage } from './pages/HubsPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { AuthPage } from './pages/AuthPage';
+import { SafetySharePage } from './pages/SafetySharePage';
 
 function AppShell({
   children,
@@ -144,6 +145,7 @@ export function App() {
             <Route path="/plan" element={<PlannerPage />} />
             <Route path="/hubs" element={<HubsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
+            <Route path="/safety/:shareId" element={<SafetySharePage />} />
           </Routes>
         </AppShell>
       </WaylineProvider>

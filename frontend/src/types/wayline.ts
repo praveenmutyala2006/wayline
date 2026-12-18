@@ -87,6 +87,7 @@ export interface UserPublic {
   userId: string;
   email: string;
   displayName: string;
+  publicHandle?: string;
   travellerTag: string;
   safeContact: string;
 }

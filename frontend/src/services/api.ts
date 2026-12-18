@@ -52,6 +52,12 @@ export interface CreateJourneyPayload {
   destination: string;
   travelDate: string;
   confirmAdult?: boolean;
+  radiusKm?: number;
+  budgetMax?: number;
+  maxWaitMinutes?: number;
+  companionsMin?: number;
+  companionsMax?: number;
+  visitablePlaces?: string[];
   legs: JourneyLeg[];
 }
 
@@ -72,9 +78,12 @@ export const waylineApi = {
     email: string;
     password: string;
     displayName: string;
+    publicHandle?: string;
     travellerTag: string;
     safeContact: string;
     confirmAdult: boolean;
+    age?: number;
+    gender?: string;
   }) =>
     request<AuthResponse>('/auth/signup', {
       method: 'POST',
@@ -138,6 +147,10 @@ export const waylineApi = {
     }),
   createSafetyShare: (journeyId: string) =>
     request<SafetyShare>(`/journeys/${journeyId}/safety-share`, { method: 'POST' }),
+  getSafetyShare: (shareId: string) =>
+    request<{ shareId: string; journeyId: string; hubSummary: string; expiresAt: string; createdAt: string }>(
+      `/safety-share/${shareId}`
+    ),
   listTips: (params?: { location?: string; category?: string; maxMinutes?: number }) => {
     const qs = new URLSearchParams();
     if (params?.location) qs.set('location', params.location);

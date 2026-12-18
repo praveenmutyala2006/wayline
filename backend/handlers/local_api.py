@@ -67,7 +67,7 @@ def health():
 
 @app.post("/auth/signup", status_code=201)
 def signup(payload: UserSignup):
-    if not payload.confirmAdult:
+    if not payload.confirmAdult or payload.age < 18:
         raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
     if len(payload.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")

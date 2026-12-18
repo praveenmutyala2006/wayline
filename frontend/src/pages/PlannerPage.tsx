@@ -110,6 +110,7 @@ export function PlannerPage() {
         arrivalTime: shiftTime(leg.arrivalTime, effectiveDelay),
       }));
 
+      const [cMin, cMax] = companionsNeeded.split('–').map(Number);
       const created = await waylineApi.createJourney({
         userId: user.userId,
         travellerName: user.displayName,
@@ -118,6 +119,11 @@ export function PlannerPage() {
         destination: shiftedLegs[shiftedLegs.length - 1].to,
         travelDate,
         confirmAdult: isAdultConfirmed,
+        radiusKm,
+        budgetMax,
+        maxWaitMinutes: 60,
+        companionsMin: cMin || 1,
+        companionsMax: cMax || cMin || 2,
         legs: shiftedLegs,
       });
 
@@ -387,11 +393,19 @@ export function PlannerPage() {
             <div className="depth relative flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-[var(--color-surface)] p-4">
               <div className="text-xs">
                 <p className="font-semibold text-[var(--color-fg)]">Friends & Family Live Corridor Share</p>
-                <p className="text-[var(--color-muted)]">
-                  {safetyShare
-                    ? `Active link: ${safetyShare.sharePath} (${safetyShare.hubSummary})`
-                    : 'Generate a read-only corridor link for trusted friends or family.'}
-                </p>
+                {safetyShare ? (
+                  <p className="text-[var(--color-muted)]">
+                    Active link:{' '}
+                    <Link to={safetyShare.sharePath} className="font-mono text-[var(--color-accent)] underline">
+                      {safetyShare.sharePath}
+                    </Link>{' '}
+                    ({safetyShare.hubSummary})
+                  </p>
+                ) : (
+                  <p className="text-[var(--color-muted)]">
+                    Generate a read-only corridor link for trusted friends or family.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

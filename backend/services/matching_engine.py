@@ -206,6 +206,11 @@ def find_matches_for_journey(
         return []
 
     effective_target = _shift_journey_by_delay(target, delay_minutes)
+    effective_tol = (
+        effective_target.maxWaitMinutes
+        if time_tolerance_minutes == 45 and effective_target.maxWaitMinutes != 60
+        else time_tolerance_minutes
+    )
     results: list[MatchResult] = []
     for candidate in candidates:
         if candidate.journeyId == effective_target.journeyId:
@@ -216,6 +221,17 @@ def find_matches_for_journey(
             continue
         if candidate.travelDate != effective_target.travelDate:
             continue
+        # Step 3: Companion range & budget compatibility
+        if (
+            candidate.companionsMax < effective_target.companionsMin
+            or effective_target.companionsMax < candidate.companionsMin
+        ):
+            continue
+        if (
+            effective_target.budgetMax < 5000
+            and candidate.budgetMax > effective_target.budgetMax * 2
+        ):
+            continue
 
         shared_segments: list[MatchedSegment] = []
         covered_hubs: set[str] = set()
@@ -223,7 +239,7 @@ def find_matches_for_journey(
 
         for leg_a in effective_target.legs:
             for leg_b in candidate.legs:
-                seg = _compare_legs(leg_a, leg_b, time_tolerance_minutes)
+                seg = _compare_legs(leg_a, leg_b, effective_tol)
                 if seg is not None:
                     shared_segments.append(seg)
                     matched_target_leg_ids.add(leg_a.legId)

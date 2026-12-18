@@ -106,8 +106,11 @@ class SQLiteStore:
                     email TEXT UNIQUE NOT NULL,
                     passwordHash TEXT NOT NULL,
                     displayName TEXT NOT NULL,
+                    publicHandle TEXT UNIQUE,
                     travellerTag TEXT NOT NULL,
                     safeContact TEXT NOT NULL,
+                    age INTEGER NOT NULL DEFAULT 18,
+                    gender TEXT NOT NULL DEFAULT '',
                     isAdultConfirmed INTEGER NOT NULL DEFAULT 1,
                     createdAt TEXT NOT NULL
                 );
@@ -138,6 +141,17 @@ class SQLiteStore:
                 );
                 """
             )
+            for stmt in (
+                "ALTER TABLE users ADD COLUMN publicHandle TEXT",
+                "ALTER TABLE users ADD COLUMN age INTEGER NOT NULL DEFAULT 18",
+                "ALTER TABLE users ADD COLUMN gender TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE journeys ADD COLUMN constraintsJson TEXT NOT NULL DEFAULT '{}'",
+            ):
+                try:
+                    conn.execute(stmt)
+                except sqlite3.OperationalError:
+                    pass
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(publicHandle)")
 
     def _hash_password(self, password: str, salt: Optional[str] = None) -> str:
         s = salt or secrets.token_hex(16)
@@ -157,21 +171,21 @@ class SQLiteStore:
             u_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if u_count == 0:
                 demo_users = [
-                    ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "B.Tech · Amritapuri", "Telegram: @aarav_sharma · Meet near Kochi Gate 1"),
-                    ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "B.Tech CSE · Amritapuri", "Telegram: @ananya_nair · Ernakulam South Waiting Hall"),
-                    ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "M.Tech · Kollam", "Email: rohan.menon@campus.edu · Coach B2"),
-                    ("user_meera", "meera@wayline.demo", "Meera Krishnan", "Solo Traveller · Alappuzha", "Telegram: @meera_k · KSRTC Feeder Stop"),
-                    ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "Student · Amritapuri", "Telegram: @karthik_v · Kayamkulam West Gate"),
+                    ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@aarav", "B.Tech · Amritapuri", "Telegram: @aarav_sharma · Meet near Kochi Gate 1"),
+                    ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@ananya", "B.Tech CSE · Amritapuri", "Telegram: @ananya_nair · Ernakulam South Waiting Hall"),
+                    ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@rohan", "M.Tech · Kollam", "Email: rohan.menon@campus.edu · Coach B2"),
+                    ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@meera", "Solo Traveller · Alappuzha", "Telegram: @meera_k · KSRTC Feeder Stop"),
+                    ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@karthik", "Student · Amritapuri", "Telegram: @karthik_v · Kayamkulam West Gate"),
                 ]
                 pw_hash = self._hash_password("wayline-demo-2026")
                 now_iso = datetime.now(timezone.utc).isoformat()
-                for uid, email, name, tag, contact in demo_users:
+                for uid, email, name, handle, tag, contact in demo_users:
                     conn.execute(
                         """
-                        INSERT INTO users (userId, email, passwordHash, displayName, travellerTag, safeContact, isAdultConfirmed, createdAt)
-                        VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+                        INSERT INTO users (userId, email, passwordHash, displayName, publicHandle, travellerTag, safeContact, isAdultConfirmed, createdAt)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
                         """,
-                        (uid, email, pw_hash, name, tag, contact, now_iso),
+                        (uid, email, pw_hash, name, handle, tag, contact, now_iso),
                     )
             j_count = conn.execute("SELECT COUNT(*) FROM journeys").fetchone()[0]
             if j_count == 0:
@@ -224,25 +238,33 @@ class SQLiteStore:
 
     def signup_user(self, payload: UserSignup) -> AuthResponse:
         email = payload.email.strip().lower()
+        raw_handle = (payload.publicHandle or email.split("@")[0]).strip().lstrip("@").lower()
+        public_handle = f"@{raw_handle}"
         with self._connect() as conn:
             existing = conn.execute("SELECT userId FROM users WHERE email = ?", (email,)).fetchone()
             if existing:
                 raise ValueError("An account with this email already exists.")
+            handle_taken = conn.execute("SELECT userId FROM users WHERE publicHandle = ?", (public_handle,)).fetchone()
+            if handle_taken:
+                raise ValueError(f"Public handle {public_handle} is already taken.")
             uid = f"user_{uuid.uuid4().hex[:8]}"
             pw_hash = self._hash_password(payload.password)
             now_iso = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
-                INSERT INTO users (userId, email, passwordHash, displayName, travellerTag, safeContact, isAdultConfirmed, createdAt)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (userId, email, passwordHash, displayName, publicHandle, travellerTag, safeContact, age, gender, isAdultConfirmed, createdAt)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     uid,
                     email,
                     pw_hash,
                     payload.displayName.strip(),
+                    public_handle,
                     payload.travellerTag.strip(),
                     payload.safeContact.strip(),
+                    payload.age,
+                    (payload.gender or "").strip(),
                     1 if payload.confirmAdult else 0,
                     now_iso,
                 ),
@@ -259,6 +281,7 @@ class SQLiteStore:
                 userId=uid,
                 email=email,
                 displayName=payload.displayName.strip(),
+                publicHandle=public_handle,
                 travellerTag=payload.travellerTag.strip(),
                 safeContact=payload.safeContact.strip(),
             ),
@@ -276,12 +299,14 @@ class SQLiteStore:
                 "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
                 (token, row["userId"], expires),
             )
+            handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
             return AuthResponse(
                 token=token,
                 user=UserPublic(
                     userId=row["userId"],
                     email=row["email"],
                     displayName=row["displayName"],
+                    publicHandle=handle,
                     travellerTag=row["travellerTag"],
                     safeContact=row["safeContact"],
                 ),
@@ -299,10 +324,12 @@ class SQLiteStore:
             ).fetchone()
             if not row:
                 return None
+            handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
             return UserPublic(
                 userId=row["userId"],
                 email=row["email"],
                 displayName=row["displayName"],
+                publicHandle=handle,
                 travellerTag=row["travellerTag"],
                 safeContact=row["safeContact"],
             )
@@ -313,6 +340,8 @@ class SQLiteStore:
             return row["safeContact"] if row else None
 
     def _row_to_journey(self, row: sqlite3.Row) -> Journey:
+        raw_c = row["constraintsJson"] if "constraintsJson" in row.keys() and row["constraintsJson"] else "{}"
+        c = json.loads(raw_c)
         return Journey(
             journeyId=row["journeyId"],
             userId=row["userId"],
@@ -322,6 +351,12 @@ class SQLiteStore:
             destination=row["destination"],
             travelDate=row["travelDate"],
             confirmAdult=bool(row["confirmAdult"]),
+            radiusKm=c.get("radiusKm", 50),
+            budgetMax=c.get("budgetMax", 5000),
+            maxWaitMinutes=c.get("maxWaitMinutes", 60),
+            companionsMin=c.get("companionsMin", 1),
+            companionsMax=c.get("companionsMax", 3),
+            visitablePlaces=c.get("visitablePlaces", []),
             status=row["status"],
             legs=json.loads(row["legsJson"]),
         )
@@ -347,13 +382,23 @@ class SQLiteStore:
     def create_journey(self, payload: JourneyCreate) -> Journey:
         jid = f"journey_{uuid.uuid4().hex[:8]}"
         journey = Journey(journeyId=jid, status="active", **payload.model_dump())
+        constraints = json.dumps(
+            {
+                "radiusKm": payload.radiusKm,
+                "budgetMax": payload.budgetMax,
+                "maxWaitMinutes": payload.maxWaitMinutes,
+                "companionsMin": payload.companionsMin,
+                "companionsMax": payload.companionsMax,
+                "visitablePlaces": payload.visitablePlaces,
+            }
+        )
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO journeys (
                     journeyId, userId, travellerName, travellerTag,
-                    origin, destination, travelDate, confirmAdult, status, legsJson
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    origin, destination, travelDate, confirmAdult, status, legsJson, constraintsJson
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     journey.journeyId,
@@ -366,6 +411,7 @@ class SQLiteStore:
                     1 if journey.confirmAdult else 0,
                     journey.status,
                     json.dumps([l.model_dump(by_alias=True) for l in journey.legs]),
+                    constraints,
                 ),
             )
         return journey
