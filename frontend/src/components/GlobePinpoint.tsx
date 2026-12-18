@@ -99,9 +99,9 @@ export function GlobePinpoint({
         diffuse: 1.2,
         mapSamples: 12000,
         mapBrightness: isLight ? 6 : 4.5,
-        baseColor: isLight ? [0.94, 0.96, 0.98] : [0.07, 0.1, 0.15],
-        markerColor: isLight ? [0.02, 0.31, 0.68] : [0.96, 0.72, 0.19],
-        glowColor: isLight ? [0.85, 0.89, 0.94] : [0.12, 0.18, 0.26],
+        baseColor: isLight ? [0.94, 0.96, 0.98] : [0.08, 0.11, 0.14],
+        markerColor: isLight ? [0.02, 0.31, 0.68] : [0.35, 0.65, 1.0],
+        glowColor: isLight ? [0.85, 0.89, 0.94] : [0.1, 0.15, 0.22],
         markers: CORRIDOR_HUBS.map((h) => ({
           location: [h.lat, h.lng],
           size: h.id === selectedHub.id ? 0.08 : 0.04,
@@ -110,7 +110,7 @@ export function GlobePinpoint({
           { from: [17.385, 78.4867], to: [9.9312, 76.2673] },
           { from: [9.9312, 76.2673], to: [9.1748, 76.5013] },
         ],
-        arcColor: isLight ? [0.1, 0.5, 0.22] : [0.18, 0.83, 0.75],
+        arcColor: isLight ? [0.1, 0.5, 0.22] : [0.25, 0.72, 0.31],
         arcWidth: 0.5,
       });
 

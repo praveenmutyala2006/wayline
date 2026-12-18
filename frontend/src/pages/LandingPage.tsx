@@ -148,8 +148,8 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
           minWidth: 200,
           scale: 1,
           scaleMobile: 1,
-          backgroundColor: 0x0b0f14,
-          color: 0xf5b731,
+          backgroundColor: 0x0d1117,
+          color: 0x2f81f7,
           points: 7,
           maxDistance: 22,
           spacing: 17,
@@ -318,10 +318,10 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             </dl>
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-10">
             {WINTER_TRIPS.map((trip) => (
-              <article key={trip.key} className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5">
-                <div className="flex items-center justify-between gap-2">
+              <div key={trip.key} className="border-t border-[var(--color-line-strong)] pt-5">
+                <div className="flex items-center justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2.5">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: trip.color }} />
                     <h3 className="text-base font-semibold text-[var(--color-fg)]">{trip.name}</h3>
@@ -329,20 +329,23 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                   <span className="font-mono text-xs text-[var(--color-muted)]">{trip.legs.length} legs</span>
                 </div>
 
-                <ol className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <ol
+                  className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-line)] border-l-2 pl-4"
+                  style={{ borderLeftColor: trip.color }}
+                >
                   {trip.legs.map((leg, i) => (
-                    <li key={`${trip.key}-${i}`} className="gap-leg rounded-[12px] bg-[var(--color-surface-2)] p-3.5">
+                    <li key={`${trip.key}-${i}`} className="gap-leg py-2 sm:py-0 sm:px-4 first:sm:pl-0">
                       <p className="font-mono text-[11px] text-[var(--color-faint)]">
                         {String(i + 1).padStart(2, '0')} · {leg.mode}
                       </p>
-                      <p className="mt-2 text-sm font-semibold text-[var(--color-fg)]">
+                      <p className="mt-1.5 text-sm font-semibold text-[var(--color-fg)]">
                         {leg.from} <span className="font-normal text-[var(--color-faint)]">→</span> {leg.to}
                       </p>
-                      <p className="mt-1.5 font-mono text-xs text-[var(--color-muted)]">{leg.time}</p>
+                      <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">{leg.time}</p>
                     </li>
                   ))}
                 </ol>
-              </article>
+              </div>
             ))}
           </div>
         </div>
@@ -385,7 +388,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
               </p>
             </div>
 
-            <ol className="space-y-3">
+            <ol className="divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
               {[
                 {
                   step: '01',
@@ -408,10 +411,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                   desc: 'Broadcast intent → Companion agrees → You Accept, Reject, or Queue → Unlock chat & family safety share.',
                 },
               ].map((item) => (
-                <li
-                  key={item.step}
-                  className="depth relative flex items-start gap-3.5 rounded-[14px] bg-[var(--color-surface)] p-4"
-                >
+                <li key={item.step} className="flex items-start gap-4 py-4">
                   <span className="font-mono text-xs font-semibold text-[var(--color-accent)] mt-0.5">
                     {item.step}
                   </span>
@@ -451,78 +451,70 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             <p className="font-mono text-xs text-[var(--color-faint)]">Same input. Same order. Same reasons.</p>
           </div>
 
-          <div className="mt-10 flex flex-col gap-3">
-            {SCOREBOARD.map((row) => (
-              <article
-                key={row.rank}
-                className={`depth relative rounded-[18px] p-5 sm:p-6 ${
-                  row.best ? 'bg-[var(--color-surface-2)]' : 'bg-[var(--color-surface)]'
-                }`}
-                style={{
-                  ['--depth-edge' as string]: row.best ? 'rgb(200 255 61 / 0.35)' : 'var(--color-line-strong)',
-                }}
-              >
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.8fr)_minmax(0,1.45fr)] lg:items-start lg:gap-8">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-[var(--color-faint)]">{row.rank}</span>
-                      {row.best && (
-                        <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-on-accent)]">
-                          Best match
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-[var(--color-fg)]">
-                      {row.name}
-                    </h3>
-                    <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">{row.route}</p>
-                  </div>
-
-                  <div>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm text-[var(--color-muted)]">Match score</span>
-                      <span className="flex items-baseline gap-0.5">
+          <div className="mt-10 overflow-x-auto border-y border-[var(--color-line-strong)]">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--color-line-strong)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)]">
+                  <th className="py-3 pr-4 font-medium">Rank & Traveller</th>
+                  <th className="py-3 pr-4 font-medium">Match Score</th>
+                  <th className="py-3 pr-4 font-medium">Shared Legs</th>
+                  <th className="py-3 pr-4 font-medium">Time Gap</th>
+                  <th className="py-3 font-medium">Deterministic Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-line)]">
+                {SCOREBOARD.map((row) => (
+                  <tr
+                    key={row.rank}
+                    className={row.best ? 'bg-[var(--color-surface)]' : 'hover:bg-[var(--color-surface)]/50'}
+                  >
+                    <td className="py-4 pr-4 align-top">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-[var(--color-faint)]">{row.rank}</span>
+                        <span className="text-base font-semibold text-[var(--color-fg)]">{row.name}</span>
+                        {row.best && (
+                          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[var(--color-accent)] text-[var(--color-on-accent)]">
+                            Best match
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">{row.route}</p>
+                    </td>
+                    <td className="py-4 pr-4 align-top min-w-[160px]">
+                      <div className="flex items-baseline gap-0.5">
                         <CountUp
                           to={row.score}
                           duration={1.15}
-                          className={`text-3xl font-semibold leading-none tracking-[-0.03em] tabular-nums ${
+                          className={`text-2xl font-semibold leading-none tabular-nums ${
                             row.best ? 'text-[var(--color-accent)]' : 'text-[var(--color-fg)]'
                           }`}
                         />
                         <span className="font-mono text-xs text-[var(--color-muted)]">%</span>
+                      </div>
+                      <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-[var(--color-raised)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${row.score}%`,
+                            backgroundColor: row.best ? 'var(--color-accent)' : 'var(--color-accent-2)',
+                          }}
+                        />
+                      </div>
+                    </td>
+                    <td className="py-4 pr-4 align-top font-mono text-sm font-semibold tabular-nums text-[var(--color-fg)]">
+                      {row.legs}
+                      <span className="block font-normal text-xs text-[var(--color-accent-2)] mt-0.5">
+                        {row.overlap}
                       </span>
-                    </div>
-                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${row.score}%`,
-                          backgroundColor: row.best ? 'var(--color-accent)' : 'var(--color-accent-2)',
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <dl className="grid grid-cols-3 gap-3">
-                      <div>
-                        <dt className="text-xs text-[var(--color-faint)]">Shared legs</dt>
-                        <dd className="mt-1 text-base font-semibold tabular-nums">{row.legs}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-[var(--color-faint)]">Time gap</dt>
-                        <dd className="mt-1 text-base font-semibold tabular-nums">{row.gap}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-[var(--color-faint)]">Corridor</dt>
-                        <dd className="mt-1 text-sm font-semibold text-[var(--color-accent-2)]">{row.overlap}</dd>
-                      </div>
-                    </dl>
-                    <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{row.reason}</p>
-                  </div>
-                </div>
-              </article>
-            ))}
+                    </td>
+                    <td className="py-4 pr-4 align-top font-mono text-sm tabular-nums text-[var(--color-muted)]">
+                      {row.gap}
+                    </td>
+                    <td className="py-4 align-top text-sm text-[var(--color-muted)] max-w-xs">{row.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -567,21 +559,19 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
               </Link>
             </div>
 
-            <div className="mt-12 max-w-2xl rounded-[18px] border border-[var(--color-line)] bg-[var(--color-bg)]/75 p-5 backdrop-blur-sm sm:p-6">
+            <div className="mt-12 max-w-2xl border-y border-[var(--color-line-strong)] py-5">
               <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-faint)]">
                 How Wayline runs on AWS
               </p>
-              <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 font-mono text-xs text-[var(--color-fg)] sm:text-sm">
+              <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-xs text-[var(--color-fg)] sm:text-sm">
                 {['Amplify Hosting', 'API Gateway', 'AWS Lambda', 'DynamoDB'].map((item, idx, arr) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <span className="rounded-lg bg-[var(--color-surface-2)] px-2.5 py-1.5 border border-[var(--color-line)]">
-                      {item}
-                    </span>
-                    {idx < arr.length - 1 && <ArrowRight className="size-3.5 text-[var(--color-faint)]" />}
+                  <li key={item} className="flex items-center gap-3">
+                    <span className="font-semibold">{item}</span>
+                    {idx < arr.length - 1 && <ArrowRight className="size-3.5 text-[var(--color-accent)]" />}
                   </li>
                 ))}
               </ol>
-              <p className="mt-4 text-xs leading-relaxed text-[var(--color-muted)]">
+              <p className="mt-3 text-xs leading-relaxed text-[var(--color-muted)]">
                 Mutual-consent privacy lock enforced on the backend. Adult-only (18+) prototype.
               </p>
             </div>

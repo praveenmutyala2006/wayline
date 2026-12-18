@@ -72,15 +72,15 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
     const grid = new THREE.GridHelper(
       9.2,
       18,
-      isLight ? 0xd0d7de : 0x263244,
-      isLight ? 0xeaeef2 : 0x151c26
+      isLight ? 0xd0d7de : 0x30363d,
+      isLight ? 0xeaeef2 : 0x161b22
     );
     grid.position.y = -0.85;
     group.add(grid);
 
-    const accentA = isLight ? 0x0550ae : 0xf5b731;
-    const accentB = isLight ? 0x1a7f37 : 0x2dd4bf;
-    const hubAccent = isLight ? 0x9a6700 : 0xfb923c;
+    const accentA = isLight ? 0x0550ae : 0x58a6ff;
+    const accentB = isLight ? 0x1a7f37 : 0x3fb950;
+    const hubAccent = isLight ? 0x9a6700 : 0xd29922;
 
     const nodes = [
       { pos: new THREE.Vector3(-2.6, 0.2, 0.7), color: accentA },   // Hyderabad

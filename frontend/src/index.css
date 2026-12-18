@@ -2,44 +2,41 @@
 @import "lenis/dist/lenis.css";
 
 /*
-  Wayline Dual-Theme System:
-  1. Midnight Signal (Dark, default):
-     - Deep railway slate canvas (#0b0f14), stepped surfaces (#111720 -> #17202b -> #1e2937)
-     - Signal Amber-Gold (#f5b731) for Primary Actions, Best Match & Trip A
-     - Signal Teal (#2dd4bf) for Companion Trip B & Secondary Match
-     - Signal Coral (#fb923c) for Transfer Warnings & Delay Toggles
-     - Clearway Emerald (#34d399) for Mutual-Consent Unlock
-  2. Primer Daylight (Light, preserved from main):
-     - Crisp #ffffff canvas, #f6f8fa surface, #d0d7de hairlines, #1f2328 ink
-     - Primer Cobalt (#0550ae) for Primary Actions & Trip A
-     - Forest Green (#1a7f37) for Verified / Companion
-     - Warm Ochre (#9a6700) for Transfer Warnings
+  Wayline Design System — GitHub Primer Dark & Light
+  1. Primer Dark (Default):
+     - Canvas: #0d1117, Subdued: #161b22, Elevated: #1c2128, Border: #30363d
+     - Primary Accent (Primer Blue): #2f81f7 (solid CTA) / #58a6ff (text/highlights)
+     - Companion / Shared Rail (Primer Green): #3fb950
+     - Transfer / Layover Alert (Ochre): #d29922
+  2. Primer Daylight (Light Toggle):
+     - Canvas: #ffffff, Subdued: #f6f8fa, Border: #d0d7de, Ink: #1f2328
+     - Primary Accent: #0550ae, Companion: #1a7f37, Alert: #9a6700
 */
 @theme {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-bg: #0b0f14;
-  --color-surface: #111720;
-  --color-surface-2: #17202b;
-  --color-raised: #1e2937;
-  --color-line: rgb(237 242 247 / 0.08);
-  --color-line-strong: rgb(237 242 247 / 0.14);
-  --color-fg: #edf2f7;
-  --color-muted: #9aa6b8;
-  --color-faint: #6e7b8f;
-  --color-accent: #f5b731;
-  --color-accent-2: #2dd4bf;
-  --color-accent-3: #fb923c;
-  --color-on-accent: #0b0f14;
-  --color-success: #34d399;
-  --color-danger: #f87171;
+  --color-bg: #0d1117;
+  --color-surface: #161b22;
+  --color-surface-2: #1c2128;
+  --color-raised: #21262d;
+  --color-line: #21262d;
+  --color-line-strong: #30363d;
+  --color-fg: #f0f6fc;
+  --color-muted: #8b949e;
+  --color-faint: #6e7681;
+  --color-accent: #2f81f7;
+  --color-accent-2: #3fb950;
+  --color-accent-3: #d29922;
+  --color-on-accent: #ffffff;
+  --color-success: #3fb950;
+  --color-danger: #f85149;
 
-  --radius-control: 10px;
-  --radius-control-lg: 12px;
-  --radius-card: 18px;
-  --radius-card-sm: 12px;
-  --radius-window: 16px;
+  --radius-control: 8px;
+  --radius-control-lg: 10px;
+  --radius-card: 10px;
+  --radius-card-sm: 8px;
+  --radius-window: 10px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -57,7 +54,7 @@
   --color-muted: #59636e;
   --color-faint: #6e7781;
   --color-accent: #0550ae;
-  --color-accent-2: #0969da;
+  --color-accent-2: #1a7f37;
   --color-accent-3: #9a6700;
   --color-on-accent: #ffffff;
   --color-success: #1a7f37;
@@ -117,31 +114,16 @@
   }
 }
 
-/* Inset hairline + subtle top highlight for architectural depth */
+/* Crisp architectural hairline border */
 @utility depth {
-  border-color: transparent;
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    box-shadow:
-      inset 0 0 0 1px var(--depth-edge, var(--color-line-strong)),
-      inset 0 1px 0 var(--depth-highlight, rgb(255 255 255 / 0.06));
-    transition: box-shadow 200ms var(--ease-out);
-  }
+  border: 1px solid var(--depth-edge, var(--color-line-strong));
 }
 
-:root[data-theme='light'] .depth::after {
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--color-line));
-}
-
-/* Fine railway map grid */
+/* Subtle coordinate grid */
 @utility grid-lines {
   background-image:
-    linear-gradient(to right, rgb(237 242 247 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(237 242 247 / 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgb(240 246 252 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(240 246 252 / 0.03) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 75% 65% at 50% 40%, #000 20%, transparent 100%);
 }
