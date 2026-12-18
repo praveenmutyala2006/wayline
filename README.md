@@ -1,125 +1,93 @@
 # Wayline
 
-### Find people travelling your way. Make every connection easier.
+**Find people travelling your way. Make every connection easier.**
 
-> A multi-modal travel companion platform that helps people discover others travelling along overlapping parts of their journey and access time-filtered, location-specific knowledge at their stops and transfer points.
+> A multi-modal travel coordination platform that helps travellers discover others sharing overlapping segments of their journey and access context-aware, time-filtered tips at transfer points.
 
-**Event:** Winter Hacks 2026 — WeMakeDevs × AWS Builder Center  
-**Hackathon dates:** December 17–20, 2026  
-**Repository:** https://github.com/praveenmutyala2006/wayline
-
----
-
-## 1. Core Idea & Differentiation
-
-**You don't have to be going to the same place to be travelling together.**
-
-Instead of matching only by final destination, Wayline decomposes each trip into individual legs (`Flight`, `Train`, `Bus`, `Auto`, `Cab`) and runs a **100-point deterministic, explainable matching engine**:
-
-- **Route overlap (45 pts):** Counts distinct overlapping legs along directed corridors.
-- **Time fit (25 pts):** Checks exact service matches and compatible departure/arrival windows (with a live `+15m` / `+30m` delay simulator).
-- **Same mode (15 pts):** Never merges different transport modes into a single shared leg.
-- **Transfer fit (15 pts):** Identifies shared transfer hubs and computes exact layover minutes to surface time-filtered station tips.
-
-### Competitor Comparison
-| Product | What it does | How Wayline differentiates |
-|---|---|---|
-| **Neruvi** | Partial-route matching with route/origin restrictions | Multi-modal leg decomposition + layover-aware transfer-point tips |
-| **Raahi / Floo** | Destination & travel-date matching | Exact intermediate leg overlap + deterministic 100-pt rule breakdown |
-
-### Anti-Bias & Privacy-First 4-Step Flow
-1. **Pseudonymous `@tag` Profile (No Karma / No Looks Bias):** Enforces unique `@handle` + 18+ age verification on signup. No public profile karma, likes/dislikes, or profile photos—preventing appearance bias and rating-brigade abuse.
-2. **3D COBE Globe + `Pinpoint Me` (`50km` Masked Radius):** Snaps to the nearest transit hub inside a masked `50km` radius; exact coordinates are never broadcast.
-3. **Discovery Constraints:** Enforces masked radius (`10–150km`), approximate fare budget (`₹300–₹5,000`), wait window, and companion count range (`1–5`) in the matching engine.
-4. **3-Way Handshake, Negotiation Chat & Family Safety Share:** Receivers can **Accept**, **Queue**, or **Reject** requests. In-app negotiation chat and contact handles unlock *only* after mutual acceptance (IDOR-guarded). Travellers can generate a read-only `/safety/:shareId` corridor link for friends & family.
+- **Live App (AWS Amplify):** https://main.d255h2qrh87g0a.amplifyapp.com
+- **Live API (Amazon API Gateway + Lambda):** https://yw5v7xftcc.execute-api.ap-south-1.amazonaws.com
+- **Built for:** Winter Hacks 2026 (WeMakeDevs × AWS Builder Center)
 
 ---
 
-## 2. AWS Architecture
+## Why Wayline?
+
+Most travel apps only match identical origins and final destinations. In reality, intercity commuters, solo travellers, students, and holiday travellers frequently share the **middle legs** of a multi-modal trip—such as a flight, train, or highway corridor—even when they start or end in different cities.
+
+For example, one traveller going **Hyderabad → Kochi → Kayamkulam → Amritapuri** and another going **Hyderabad → Kochi → Oachira** share both the flight and the onward rail leg, plus a transfer window in Kochi.
+
+### How It Works
+
+1. **Bias-Free `@tag` Profile:** Sign up with a unique `@handle` and 18+ age verification. Wayline intentionally excludes public karma scores, likes/dislikes, and profile photos to prevent appearance bias and rating abuse.
+2. **3D Globe & Masked `50km` Pinpoint:** Pinpoint your nearest transit hub on an interactive 3D globe inside a `50km` masked radius—exact coordinates are never broadcast publicly.
+3. **Deterministic 100-Point Leg Matching:** Compares journeys leg by leg (`Flight`, `Train`, `Bus`, `Auto`, `Cab`) with explainable scoring:
+   - **Route overlap (45 pts):** Shared directed corridor segments.
+   - **Time fit (25 pts):** Compatible departure/arrival windows (with live `+15m` / `+30m` delay simulation).
+   - **Same mode (15 pts):** Never merges different transport modes into one leg.
+   - **Transfer fit (15 pts):** Shared transfer hubs and layover-filtered local tips.
+4. **3-Way Handshake & Negotiation Chat:** Receivers can **Accept**, **Queue**, or **Reject** requests. In-app negotiation chat and contact handles unlock only after mutual acceptance.
+5. **Family Safety Corridor (`/safety/:shareId`):** Generate a read-only corridor checkpoint link to share with trusted friends or family.
+
+---
+
+## AWS Serverless Architecture
 
 ```text
-                  USER
-                    |
-                    v
-      React + TypeScript + Vite Frontend
-  (Primer Dark & Light · Manrope · JetBrains Mono)
-   (Three.js · COBE 3D Globe · GSAP · Lenis · Vanta)
-                    |
-                    v
-          AWS Amplify Hosting
-                    |
-                    v
-      Amazon API Gateway (HTTP API v2)
-                    |
-                    v
-         AWS Lambda (Python 3.12)
-       /            |            \
-      v             v             v
-  Journeys      Matching       Layover &
-  Service       Engine        Tips Service
-       \            |            /
-        v           v           v
-      Amazon DynamoDB (PAY_PER_REQUEST)
-   (JourneysTable · ConnectionsTable · TipsTable)
-
-   IAM (Least Privilege) · CloudWatch (Logs)
+User Browser
+  │
+  ▼
+AWS Amplify Hosting (React + TypeScript + Vite · Primer Light/Dark UI)
+  │
+  ▼
+Amazon API Gateway (HTTP API v2)
+  │
+  ▼
+AWS Lambda (Python 3.13 + FastAPI + Mangum)
+  ├── Deterministic Multi-Leg Matching Engine
+  ├── PBKDF2-SHA256 Auth & Stateless HMAC-SHA256 Tokens
+  └── IDOR Guards & Mutual-Consent Privacy Lock
+  │
+  ▼
+Amazon DynamoDB (PAY_PER_REQUEST · JourneysTable, ConnectionsTable, TipsTable)
 ```
 
 ---
 
-## 3. Local Development Quickstart
+## Local Development
 
-### One-Command Start (Windows PowerShell)
 ```powershell
-cd wayline
-powershell -ExecutionPolicy Bypass -File scripts/run_dev.ps1
-```
-
-### Manual Start
-```powershell
-# Terminal 1 — Backend API (SQLite persistent store, port 8002)
-cd wayline/backend
+# 1. Backend API (FastAPI + SQLite, port 8002)
+cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 .\.venv\Scripts\python.exe -m uvicorn handlers.local_api:app --host 127.0.0.1 --port 8002
 
-# Terminal 2 — Frontend (port 5174, proxies /api -> :8002)
-cd wayline/frontend
+# 2. Frontend (Vite, port 5174)
+cd frontend
 npm install
 npm run dev
 ```
 
 ---
 
-## 4. AWS Deployment Guide (Day 3)
+## AWS Deployment (`ap-south-1`)
 
-1. **Deploy Backend (`API Gateway + Lambda + DynamoDB`):**
-   ```powershell
-   cd wayline/infrastructure
-   sam build
-   sam deploy --guided
-   ```
-2. **Seed DynamoDB Tables:**
-   ```powershell
-   cd wayline/backend
-   $env:JOURNEYS_TABLE="<JourneysTable>"
-   $env:CONNECTIONS_TABLE="<ConnectionsTable>"
-   $env:TIPS_TABLE="<TipsTable>"
-   .\.venv\Scripts\python.exe scripts/seed_dynamo.py
-   ```
-3. **Deploy Frontend (`AWS Amplify Hosting`):**
-   - Connect `https://github.com/praveenmutyala2006/wayline` in AWS Amplify.
-   - Set app root to `frontend` and environment variable `VITE_API_URL` to your API Gateway endpoint.
+```powershell
+# Deploy API Gateway + Lambda + DynamoDB
+cd infrastructure
+sam build
+sam deploy --guided
+
+# Seed DynamoDB demo corridors & transfer tips
+cd ../backend
+python scripts/seed_dynamo.py
+```
 
 ---
 
-## 5. Third-Party Credits & AI Tools Disclosure
+## Tech Stack & Credits
 
-### Open-Source Libraries
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Motion (`CountUp`), Three.js, COBE (3D Globe), Vanta.js, Lucide Icons, `@fontsource/manrope`, `@fontsource/jetbrains-mono`.
-- **Backend:** Python, FastAPI, Uvicorn, Pydantic, Boto3, Pytest, HTTPX.
-
-### AI Coding Tools Used
-- **Antigravity** (architecture, full-stack implementation, browser & test verification)
-- **CodeRabbit** (automated PR review & code quality checks)
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Motion, Three.js, COBE, Vanta.js, Lucide Icons, self-hosted `Manrope` & `JetBrains Mono`.
+- **Backend & Cloud:** Python 3.13, FastAPI, Mangum, Pydantic, Boto3, Pytest (`13/13` passing, including 2,500+ randomized/scale tests), AWS SAM, API Gateway, Lambda, DynamoDB, Amplify Hosting.
+- **AI Tooling Disclosure:** Built with Antigravity and reviewed with CodeRabbit.

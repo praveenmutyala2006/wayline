@@ -12,7 +12,7 @@ export function AuthPage() {
   const [publicHandle, setPublicHandle] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [travellerTag, setTravellerTag] = useState('B.Tech · Amritapuri');
+  const [travellerTag, setTravellerTag] = useState('Intercity Commuter');
   const [safeContact, setSafeContact] = useState('');
   const [age, setAge] = useState(21);
   const [gender, setGender] = useState('');

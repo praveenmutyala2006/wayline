@@ -193,7 +193,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             </h1>
 
             <p className="mt-6 max-w-[540px] text-pretty text-[17px] leading-relaxed text-[var(--color-muted)] sm:text-[18px]">
-              Wayline compares multi-leg journeys leg by leg. It finds the corridor you share, scores it with four deterministic rules, and unlocks transfer-point tips.
+              Wayline compares multi-leg trips segment by segment. Whether you commute between cities or travel solo, discover people sharing part of your route and unlock practical transfer-hub tips.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -212,7 +212,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             </div>
 
             <p className="mt-4 font-mono text-xs text-[var(--color-faint)]">
-              No generative AI guesswork · Same input, same deterministic match.
+              Explainable leg-by-leg matching · Mutual-consent privacy
             </p>
           </div>
 
@@ -220,7 +220,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             <div className="depth relative overflow-hidden rounded-[16px] bg-[var(--color-surface)]">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--color-line)] px-5 py-3.5">
                 <p className="text-sm font-medium text-[var(--color-fg)]">Overlap preview</p>
-                <p className="font-mono text-xs text-[var(--color-faint)]">Engine v1.0</p>
+                <p className="font-mono text-xs text-[var(--color-faint)]">Live corridor</p>
               </div>
 
               <RouteCorridor3D paused={scenePaused} />
@@ -548,7 +548,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                 ))}
               </ol>
               <p className="mt-3 text-xs leading-relaxed text-[var(--color-muted)]">
-                Mutual-consent privacy lock enforced on the backend. Adult-only (18+) prototype.
+                Mutual-consent privacy lock enforced server-side. Verified 18+ community.
               </p>
             </div>
           </div>

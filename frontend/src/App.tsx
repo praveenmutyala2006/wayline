@@ -10,6 +10,7 @@ import { HubsPage } from './pages/HubsPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { AuthPage } from './pages/AuthPage';
 import { SafetySharePage } from './pages/SafetySharePage';
+import { WaylineLogo } from './components/WaylineLogo';
 
 function AppShell({
   children,
@@ -60,9 +61,7 @@ function AppShell({
       <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-bg)]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-6 h-16">
           <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--color-fg)]">
-            <span className="inline-flex size-6 items-center justify-center rounded-md bg-[var(--color-surface-2)] border border-[var(--color-line-strong)]">
-              <span className="size-2 rounded-full bg-[var(--color-accent)]" />
-            </span>
+            <WaylineLogo className="size-7" />
             <span>Wayline</span>
           </Link>
 
@@ -136,10 +135,8 @@ function AppShell({
 
       <footer className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/50 py-6 text-xs text-[var(--color-faint)]">
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-6">
-          <p className="font-mono">
-            Wayline · Multi-Modal Partial-Journey Coordination · FastAPI + SQLite / AWS Lambda
-          </p>
-          <p>Winter Hacks 2026 · Deterministic matching · Mutual-consent privacy</p>
+          <p className="font-mono">Wayline · Multi-modal route matching & transfer-hub intelligence</p>
+          <p>Deterministic matching · Mutual-consent privacy · 18+ community</p>
         </div>
       </footer>
     </div>

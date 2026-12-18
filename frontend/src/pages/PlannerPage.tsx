@@ -316,7 +316,7 @@ export function PlannerPage() {
                 onChange={(e) => setIsAdultConfirmed(e.target.checked)}
                 className="accent-[var(--color-accent)]"
               />
-              I confirm I am 18+ (adult-only prototype).
+              I confirm I am 18 or older.
             </label>
 
             <button
