@@ -27,6 +27,12 @@ Instead of matching only by final destination, Wayline decomposes each trip into
 | **Neruvi** | Partial-route matching with route/origin restrictions | Multi-modal leg decomposition + layover-aware transfer-point tips |
 | **Raahi / Floo** | Destination & travel-date matching | Exact intermediate leg overlap + deterministic 100-pt rule breakdown |
 
+### Anti-Bias & Privacy-First 4-Step Flow
+1. **Pseudonymous `@tag` Profile (No Karma / No Looks Bias):** Enforces unique `@handle` + 18+ age verification on signup. No public profile karma, likes/dislikes, or profile photos—preventing appearance bias and rating-brigade abuse.
+2. **3D COBE Globe + `Pinpoint Me` (`50km` Masked Radius):** Snaps to the nearest transit hub inside a masked `50km` radius; exact coordinates are never broadcast.
+3. **Discovery Constraints:** Enforces masked radius (`10–150km`), approximate fare budget (`₹300–₹5,000`), wait window, and companion count range (`1–5`) in the matching engine.
+4. **3-Way Handshake, Negotiation Chat & Family Safety Share:** Receivers can **Accept**, **Queue**, or **Reject** requests. In-app negotiation chat and contact handles unlock *only* after mutual acceptance (IDOR-guarded). Travellers can generate a read-only `/safety/:shareId` corridor link for friends & family.
+
 ---
 
 ## 2. AWS Architecture
@@ -36,7 +42,8 @@ Instead of matching only by final destination, Wayline decomposes each trip into
                     |
                     v
       React + TypeScript + Vite Frontend
-     (Newsreader · Manrope · Geist Mono)
+  (Primer Dark & Light · Manrope · JetBrains Mono)
+   (Three.js · COBE 3D Globe · GSAP · Lenis · Vanta)
                     |
                     v
           AWS Amplify Hosting
@@ -110,7 +117,7 @@ npm run dev
 ## 5. Third-Party Credits & AI Tools Disclosure
 
 ### Open-Source Libraries
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Three.js, Lucide Icons, `@fontsource/newsreader`, `@fontsource/manrope`, `@fontsource/geist-mono`.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Motion (`CountUp`), Three.js, COBE (3D Globe), Vanta.js, Lucide Icons, `@fontsource/manrope`, `@fontsource/jetbrains-mono`.
 - **Backend:** Python, FastAPI, Uvicorn, Pydantic, Boto3, Pytest, HTTPX.
 
 ### AI Coding Tools Used
