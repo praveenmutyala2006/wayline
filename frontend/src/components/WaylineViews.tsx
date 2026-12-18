@@ -1,208 +1,264 @@
-import React from 'react';
-import { Clock, Send, ShieldAlert } from 'lucide-react';
-import type { JourneyLeg, MatchResult } from '../types/wayline';
+import { Clock, Lock, ShieldCheck, UserPlus, Ban, CheckCircle2, MapPin } from 'lucide-react';
+import type { JourneyLeg, MatchResult, TransportMode } from '../types/wayline';
 import type { TransferInsight } from '../services/api';
+import CountUp from './motion/CountUp';
 
-/**
- * Specialized representation 1: Vertical numbered Journey Timeline
- * (replaces stacked leg cards).
- */
-export const JourneyTimeline: React.FC<{ legs: JourneyLeg[] }> = ({ legs }) => {
-  if (legs.length === 0) return null;
+const MODE_LABEL: Record<TransportMode, string> = {
+  flight: 'Flight',
+  train: 'Train',
+  bus: 'Bus',
+  auto: 'Auto',
+  cab: 'Cab',
+};
 
+const MODE_COLOR: Record<TransportMode, string> = {
+  flight: 'var(--color-accent)',
+  train: 'var(--color-accent-2)',
+  bus: 'var(--color-accent-3)',
+  auto: 'var(--color-muted)',
+  cab: 'var(--color-success)',
+};
+
+export function JourneyTimeline({ legs }: { legs: JourneyLeg[] }) {
   return (
-    <ol className="relative ml-3 border-l border-[var(--color-border)] pl-6 space-y-5">
+    <ol className="relative space-y-0 border-l border-[var(--color-line-strong)] pl-5 ml-2">
       {legs.map((leg, idx) => (
-        <li key={leg.legId} className="relative">
+        <li key={leg.legId || `${leg.from}-${leg.to}-${idx}`} className="relative pb-4 last:pb-0">
           <span
-            aria-hidden="true"
-            className="absolute -left-[31px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white font-mono text-[10px] font-semibold text-[var(--color-text)]"
-          >
-            {idx + 1}
-          </span>
+            aria-hidden
+            className="absolute -left-[25px] top-1.5 size-2.5 rounded-full border-2 border-[var(--color-bg)]"
+            style={{ backgroundColor: MODE_COLOR[leg.mode] || 'var(--color-accent)' }}
+          />
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--color-text)]">
-              {leg.from} → {leg.to}
-            </span>
-            <span className="font-mono text-xs text-[var(--color-text-muted)]">
+            <p className="text-sm font-semibold text-[var(--color-fg)]">
+              {leg.from} <span className="font-normal text-[var(--color-faint)]">→</span> {leg.to}
+            </p>
+            <span className="font-mono text-xs text-[var(--color-muted)] tabular-nums">
               {leg.departureTime}–{leg.arrivalTime}
             </span>
           </div>
-          <p className="mt-0.5 font-mono text-xs text-[var(--color-text-muted)]">
-            {leg.mode.toUpperCase()}
+          <p className="mt-0.5 font-mono text-[11px] text-[var(--color-faint)]">
+            {MODE_LABEL[leg.mode]}
             {leg.serviceId ? ` · ${leg.serviceId}` : ''}
           </p>
         </li>
       ))}
     </ol>
   );
-};
+}
 
-/**
- * Specialized representation 2: Structured Companion Comparison Table
- * (Detail | Your Journey | Other Traveller) + Rule Breakdown.
- */
-export const CompanionComparisonTable: React.FC<{
+interface CompanionComparisonTableProps {
   userOrigin: string;
   userDestination: string;
   match: MatchResult;
   onConnect: (match: MatchResult) => void;
   onBlock: (userId: string, name: string) => void;
-}> = ({ userOrigin, userDestination, match, onConnect, onBlock }) => {
+}
+
+export function CompanionComparisonTable({
+  userOrigin,
+  userDestination,
+  match,
+  onConnect,
+  onBlock,
+}: CompanionComparisonTableProps) {
   const primary = match.sharedSegments[0];
+  const score = match.matchScore ?? 75;
+  const isTopMatch = score >= 80;
+  const accentColor = isTopMatch ? 'var(--color-accent)' : 'var(--color-accent-2)';
 
   return (
-    <article className="border border-[var(--color-border)] bg-white">
-      {/* Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">
+    <article
+      className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5 transition-colors"
+      style={{
+        ['--depth-edge' as string]: isTopMatch ? 'rgb(200 255 61 / 0.35)' : 'var(--color-line-strong)',
+      }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--color-line)]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {isTopMatch && (
+              <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-[11px] font-semibold text-[#080b10]">
+                Best overlap
+              </span>
+            )}
+            <h3 className="text-base font-semibold text-[var(--color-fg)] tracking-[-0.015em]">
               {match.otherTravellerName}
             </h3>
-            <span className="font-mono text-xs text-[var(--color-text-muted)]">
-              · {match.otherTravellerTag}
-            </span>
+            <span className="text-xs text-[var(--color-faint)]">{match.otherTravellerTag}</span>
           </div>
+          <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">
+            {match.otherOrigin} → {match.otherDestination}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {typeof match.matchScore === 'number' && (
-            <span className="border border-[var(--color-success)]/30 bg-[var(--color-success-bg)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--color-success)]">
-              {match.matchScore}% match
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => onConnect(match)}
-            className="inline-flex items-center gap-1.5 rounded bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]"
-          >
-            <Send className="h-3.5 w-3.5" />
-            Connect
-          </button>
-          <button
-            type="button"
-            onClick={() => onBlock(match.otherUserId, match.otherTravellerName)}
-            title="Block & report user"
-            aria-label={`Block and report ${match.otherTravellerName}`}
-            className="inline-flex items-center rounded border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs text-[var(--color-text-muted)] hover:border-[var(--color-danger)] hover:text-[var(--color-danger)]"
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-          </button>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            <div className="flex items-baseline justify-end gap-0.5">
+              <CountUp
+                to={score}
+                duration={0.95}
+                className="text-3xl font-semibold leading-none tracking-[-0.04em] tabular-nums"
+                style={{ color: accentColor }}
+              />
+              <span className="font-mono text-xs text-[var(--color-muted)]">%</span>
+            </div>
+            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-faint)]">
+              match score
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onConnect(match)}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-[#080b10] transition hover:brightness-105"
+            >
+              <UserPlus className="size-3.5" /> Connect
+            </button>
+            <button
+              type="button"
+              onClick={() => onBlock(match.otherUserId, match.otherTravellerName)}
+              title="Block user"
+              className="inline-flex items-center rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] p-2 text-[var(--color-faint)] hover:text-[var(--color-danger)]"
+            >
+              <Ban className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Side-by-side Comparison Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
-              <th className="px-4 py-2 font-mono font-medium">Detail</th>
-              <th className="px-4 py-2 font-mono font-medium">Your journey</th>
-              <th className="px-4 py-2 font-mono font-medium">{match.otherTravellerName}</th>
+            <tr className="border-b border-[var(--color-line)] text-[var(--color-faint)] font-mono uppercase tracking-[0.06em]">
+              <th className="py-1.5 pr-4 font-medium">Detail</th>
+              <th className="py-1.5 pr-4 font-medium">Your journey</th>
+              <th className="py-1.5 font-medium">{match.otherTravellerName}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--color-border)]">
+          <tbody className="divide-y divide-[var(--color-line)]">
             <tr>
-              <td className="px-4 py-2 font-medium text-[var(--color-text-muted)]">Origin</td>
-              <td className="px-4 py-2 text-[var(--color-text)]">{userOrigin}</td>
-              <td className="px-4 py-2 text-[var(--color-text)]">{match.otherOrigin}</td>
+              <td className="py-2 pr-4 text-[var(--color-faint)]">Origin</td>
+              <td className="py-2 pr-4 font-medium text-[var(--color-fg)]">{userOrigin}</td>
+              <td className="py-2 font-medium text-[var(--color-fg)]">{match.otherOrigin}</td>
             </tr>
             <tr>
-              <td className="px-4 py-2 font-medium text-[var(--color-text-muted)]">Destination</td>
-              <td className="px-4 py-2 text-[var(--color-text)]">{userDestination}</td>
-              <td className="px-4 py-2 text-[var(--color-text)]">{match.otherDestination}</td>
+              <td className="py-2 pr-4 text-[var(--color-faint)]">Destination</td>
+              <td className="py-2 pr-4 font-medium text-[var(--color-fg)]">{userDestination}</td>
+              <td className="py-2 font-medium text-[var(--color-fg)]">{match.otherDestination}</td>
             </tr>
-            {primary && (
-              <tr>
-                <td className="px-4 py-2 font-medium text-[var(--color-text-muted)]">Primary overlap</td>
-                <td colSpan={2} className="px-4 py-2 font-mono font-semibold text-[var(--color-success)]">
-                  {primary.from} → {primary.to} ({primary.mode.toUpperCase()} · {primary.overlapStart}–{primary.overlapEnd}, {primary.estimatedMinutes}m)
-                </td>
-              </tr>
-            )}
+            <tr>
+              <td className="py-2 pr-4 text-[var(--color-faint)]">Primary overlap</td>
+              <td colSpan={2} className="py-2 font-mono font-medium" style={{ color: accentColor }}>
+                {primary
+                  ? `${primary.from} → ${primary.to} (${primary.mode.toUpperCase()} · ${primary.overlapStart}–${primary.overlapEnd}, ${primary.estimatedMinutes}m)`
+                  : 'Shared transfer hub'}
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
 
-      {/* Rule Breakdown & Reasons */}
-      <div className="border-t border-[var(--color-border)] px-4 py-3 space-y-3">
-        {match.ruleBreakdown && match.ruleBreakdown.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {match.ruleBreakdown.map((rule) => {
-              const pct = Math.min(100, Math.round((rule.score / rule.maxScore) * 100));
-              return (
-                <div key={rule.key} className="space-y-1">
-                  <div className="flex items-center justify-between font-mono text-[11px]">
-                    <span className="font-medium text-[var(--color-text)]">{rule.label}</span>
-                    <span className="text-[var(--color-text-muted)]">
-                      {rule.score}/{rule.maxScore}
-                    </span>
-                  </div>
-                  <div className="h-1 w-full overflow-hidden bg-[var(--color-border)]">
-                    <div
-                      className="h-full origin-left bg-[var(--color-accent)] transition-transform duration-300 ease-out"
-                      style={{ transform: `scaleX(${pct / 100})` }}
-                    />
-                  </div>
+      {match.ruleBreakdown && match.ruleBreakdown.length > 0 && (
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--color-line)]">
+          {match.ruleBreakdown.map((rule) => {
+            const pct = Math.round((rule.score / Math.max(1, rule.maxScore)) * 100);
+            return (
+              <div key={rule.key}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[var(--color-muted)] truncate">{rule.label}</span>
+                  <span className="font-mono font-semibold text-[var(--color-fg)] tabular-nums">
+                    {rule.score}/{rule.maxScore}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${pct}%`, backgroundColor: accentColor }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
+      <div className="mt-3 space-y-1 text-xs text-[var(--color-muted)]">
         {match.sharedSegments.map((seg, i) => (
-          <div key={i} className="text-xs text-[var(--color-text-muted)]">
-            <span className="font-mono font-semibold text-[var(--color-text)]">
+          <p key={`${seg.from}-${seg.to}-${i}`}>
+            <span className="font-semibold text-[var(--color-fg)]">
               {seg.from} → {seg.to} ({seg.mode}):
             </span>{' '}
             {seg.reasons.join(' ')}
-          </div>
+          </p>
         ))}
       </div>
+
+      <p className="mt-3 flex items-center gap-1.5 font-mono text-[11px] text-[var(--color-faint)]">
+        <Lock className="size-3 text-[var(--color-success)]" />
+        Contact details stay locked until mutual acceptance.
+      </p>
     </article>
   );
-};
+}
 
-/**
- * Specialized representation 3: Contextual Transfer Information Panel
- * ("KOCHI · 125 MINUTE TRANSFER").
- */
-export const ContextualTransferPanel: React.FC<{ insight: TransferInsight }> = ({
-  insight,
-}) => (
-  <div className="border-l-4 border-[var(--color-warning)] border-y border-r border-y-[var(--color-border)] border-r-[var(--color-border)] bg-white p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2.5">
-      <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--color-warning)]">
-        <Clock className="h-3.5 w-3.5" />
-        {insight.locationName} · {insight.layoverMinutes} minute transfer
-      </div>
-      <span className="font-mono text-xs text-[var(--color-text-muted)]">
-        {insight.arrivingMode} ({insight.arrivalTime}) → {insight.departingMode} ({insight.departureTime})
-      </span>
-    </div>
+export function ContextualTransferPanel({ insights }: { insights: TransferInsight[] }) {
+  if (insights.length === 0) return null;
 
-    {insight.recommendedTips.length > 0 ? (
-      <ul className="divide-y divide-[var(--color-border)] mt-1">
-        {insight.recommendedTips.map((t) => (
-          <li key={t.tipId} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-xs">
-            <div>
-              <span className="font-semibold text-[var(--color-text)]">{t.title}</span>{' '}
-              <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
-                [{t.category}]
-              </span>
-              <p className="mt-0.5 text-[var(--color-text-muted)]">{t.description}</p>
+  return (
+    <div className="space-y-4">
+      {insights.map((insight) => (
+        <div
+          key={`${insight.locationId}-${insight.arrivingMode}-${insight.departingMode}`}
+          className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5"
+          style={{ ['--depth-edge' as string]: 'rgb(255 202 92 / 0.28)' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-line)]">
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 text-[var(--color-accent-3)]" />
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-accent-3)]">
+                {insight.locationName} · {insight.layoverMinutes} minute transfer
+              </p>
             </div>
-            <span className="shrink-0 font-mono text-[11px] text-[var(--color-text-muted)]">
-              ~{t.estimatedMinutesNeeded}m · {t.lastObservedAt}
+            <span className="font-mono text-xs text-[var(--color-muted)]">
+              {insight.arrivingMode} ({insight.arrivalTime}) → {insight.departingMode} ({insight.departureTime})
             </span>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="mt-2.5 text-xs text-[var(--color-text-muted)]">
-        Tight {insight.layoverMinutes}-minute transfer — proceed directly to your next platform.
+          </div>
+
+          <div className="mt-3 divide-y divide-[var(--color-line)]">
+            {insight.recommendedTips.map((tip) => (
+              <div key={tip.tipId} className="py-2.5 flex items-start justify-between gap-4 text-xs">
+                <div>
+                  <p className="font-semibold text-[var(--color-fg)]">{tip.title}</p>
+                  <p className="mt-0.5 text-[var(--color-muted)]">{tip.description}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--color-faint)]">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="size-3 text-[var(--color-accent-3)]" /> {tip.estimatedMinutesNeeded}m needed
+                    </span>
+                    <span className="capitalize">{tip.category}</span>
+                    <span>By {tip.authorName}</span>
+                  </p>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[11px] text-[var(--color-success)]">
+                  <CheckCircle2 className="size-3.5" /> {tip.helpfulCount}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function PrivacyGuaranteeNote() {
+  return (
+    <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-4 py-3 text-xs text-[var(--color-muted)]">
+      <ShieldCheck className="size-4 shrink-0 text-[var(--color-success)] mt-0.5" />
+      <p>
+        Backend mutual-consent privacy lock: contact handles remain masked until both travellers accept the connection request.
       </p>
-    )}
-  </div>
-);
+    </div>
+  );
+}

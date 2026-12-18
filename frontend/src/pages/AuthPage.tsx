@@ -1,22 +1,23 @@
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { ShieldCheck, LogIn, UserPlus } from 'lucide-react';
 import { DEMO_ACCOUNTS, useWayline } from '../context/WaylineContext';
 
-export const AuthPage: React.FC = () => {
-  const { loginWithCredentials, signupAccount } = useWayline();
+export function AuthPage() {
   const navigate = useNavigate();
+  const { loginWithCredentials, signupAccount, user } = useWayline();
+
   const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('aarav@wayline.demo');
-  const [password, setPassword] = useState('wayline-demo-2026');
   const [displayName, setDisplayName] = useState('');
-  const [travellerTag, setTravellerTag] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [travellerTag, setTravellerTag] = useState('B.Tech · Amritapuri');
   const [safeContact, setSafeContact] = useState('');
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
@@ -25,16 +26,16 @@ export const AuthPage: React.FC = () => {
         await loginWithCredentials(email, password);
       } else {
         if (!confirmAdult) {
-          setError('You must confirm you are 18+ to create an account.');
+          setError('You must confirm you are 18+ years old.');
           setLoading(false);
           return;
         }
         await signupAccount({
+          displayName,
           email,
           password,
-          displayName,
-          travellerTag: travellerTag || 'Traveller',
-          safeContact,
+          travellerTag,
+          safeContact: safeContact || email,
           confirmAdult,
         });
       }
@@ -46,226 +47,170 @@ export const AuthPage: React.FC = () => {
     }
   };
 
-  const handleDemoLogin = async (demoEmail: string) => {
+  const quickLogin = async (demoEmail: string) => {
     setError('');
     setLoading(true);
     try {
       await loginWithCredentials(demoEmail, 'wayline-demo-2026');
       navigate('/plan');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Demo login failed.');
+      setError(err instanceof Error ? err.message : 'Demo sign-in failed.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="mb-6 border-b border-[var(--color-border)] pb-5">
-        <p className="font-mono text-xs text-[var(--color-text-muted)]">Account &amp; Privacy</p>
-        <h1 className="mt-1 font-serif-display text-3xl font-medium text-[var(--color-text)]">
-          {mode === 'login' ? 'Sign in to Wayline' : 'Create your Wayline account'}
-        </h1>
-      </div>
+    <div className="mx-auto max-w-[1000px] px-6 py-12 grid gap-8 lg:grid-cols-[1fr_360px] items-start">
+      <section className="depth relative rounded-[18px] bg-[var(--color-surface)] p-6 space-y-6">
+        <div className="flex gap-2 border-b border-[var(--color-line)] pb-4">
+          <button
+            type="button"
+            onClick={() => setMode('login')}
+            className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+              mode === 'login'
+                ? 'bg-[var(--color-accent)] text-[#080b10]'
+                : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+            }`}
+          >
+            <LogIn className="size-3.5" /> Sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('signup')}
+            className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
+              mode === 'signup'
+                ? 'bg-[var(--color-accent)] text-[#080b10]'
+                : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+            }`}
+          >
+            <UserPlus className="size-3.5" /> Create account (18+)
+          </button>
+        </div>
 
-      <div className="grid gap-8 md:grid-cols-[1.15fr_0.85fr]">
-        <div className="border border-[var(--color-border)] bg-white p-6">
-          <div className="mb-5 flex gap-2 border-b border-[var(--color-border)] pb-3">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-              className={`rounded px-3.5 py-1.5 text-xs font-semibold ${
-                mode === 'login'
-                  ? 'bg-[var(--color-text)] text-white'
-                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signup');
-                setEmail('');
-                setPassword('');
-                setError('');
-              }}
-              className={`rounded px-3.5 py-1.5 text-xs font-semibold ${
-                mode === 'signup'
-                  ? 'bg-[var(--color-text)] text-white'
-                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-              }`}
-            >
-              Create account (18+)
-            </button>
+        {user && (
+          <div className="rounded-[12px] border border-[var(--color-success)]/40 bg-[var(--color-success)]/10 px-4 py-3 text-xs text-[var(--color-success)]">
+            Currently signed in as <strong>{user.displayName}</strong> ({user.email}).
           </div>
+        )}
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 border-l-4 border-[var(--color-danger)] bg-[var(--color-danger-bg)] px-3 py-2 text-xs font-medium text-[var(--color-danger)]"
-            >
-              {error}
+        {error && (
+          <div className="rounded-[12px] border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-4 py-3 text-xs text-[var(--color-danger)]">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'signup' && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Full name</label>
+                <input
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Role / campus</label>
+                <input
+                  value={travellerTag}
+                  onChange={(e) => setTravellerTag(e.target.value)}
+                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                />
+              </div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
-              <>
-                <div>
-                  <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
-                    Full name
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="auth-tag" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
-                    Campus or traveller role
-                  </label>
-                  <input
-                    id="auth-tag"
-                    type="text"
-                    placeholder="e.g. B.Tech · Amritapuri"
-                    value={travellerTag}
-                    onChange={(e) => setTravellerTag(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="auth-contact" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
-                    Safe contact handle (hidden until mutual accept)
-                  </label>
-                  <input
-                    id="auth-contact"
-                    type="text"
-                    required
-                    placeholder="e.g. Telegram: @yourhandle · Meet at Gate 1"
-                    value={safeContact}
-                    onChange={(e) => setSafeContact(e.target.value)}
-                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-              </>
-            )}
+          <div>
+            <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+            />
+          </div>
 
-            <div>
-              <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
-              />
-            </div>
+          <div>
+            <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Password</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+            />
+          </div>
 
-            <div>
-              <label htmlFor="auth-pass" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
-                Password
-              </label>
-              <input
-                id="auth-pass"
-                type="password"
-                required
-                minLength={8}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
-              />
-            </div>
-
-            {mode === 'signup' && (
-              <div className="flex items-start gap-2.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-xs text-[var(--color-text-muted)]">
+          {mode === 'signup' && (
+            <>
+              <div>
+                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                  Contact handle (locked until accepted)
+                </label>
                 <input
-                  id="auth-age"
+                  value={safeContact}
+                  onChange={(e) => setSafeContact(e.target.value)}
+                  placeholder="@telegram or phone"
+                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
+                <input
                   type="checkbox"
-                  required
                   checked={confirmAdult}
                   onChange={(e) => setConfirmAdult(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+                  className="accent-[var(--color-accent)]"
                 />
-                <label htmlFor="auth-age">
-                  I confirm I am <strong className="text-[var(--color-text)]">18+ years old</strong>.
-                </label>
-              </div>
-            )}
+                I confirm I am 18+ years old.
+              </label>
+            </>
+          )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
-            >
-              {loading
-                ? 'Authenticating...'
-                : mode === 'login'
-                ? 'Sign in'
-                : 'Create account'}
-            </button>
-          </form>
-        </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-[10px] bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-[#080b10] hover:brightness-105 disabled:opacity-50"
+          >
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in to Wayline' : 'Create adult account'}
+          </button>
+        </form>
+      </section>
 
-        <div className="space-y-4">
-          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <div className="mb-2.5 flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[var(--color-accent)]" />
-              <h2 className="text-sm font-semibold text-[var(--color-text)]">
-                Quick demo sign-in
-              </h2>
-            </div>
-            <p className="mb-3 text-xs text-[var(--color-text-muted)]">
-              Sign in as Aarav to send a request, then sign in as Ananya to accept and
-              unlock her contact handle.
-            </p>
-            <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoLogin(acc.email)}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-[var(--color-surface)]"
-                >
-                  <div>
-                    <div className="font-semibold text-[var(--color-text)]">{acc.name}</div>
-                    <div className="font-mono text-[11px] text-[var(--color-text-muted)]">{acc.email}</div>
-                  </div>
-                  <span className="font-mono text-[11px] font-semibold text-[var(--color-accent)]">
-                    Sign in →
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <div className="mb-2 flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[var(--color-success)]" />
-              <h2 className="text-sm font-semibold text-[var(--color-text)]">
-                Privacy guarantee
-              </h2>
-            </div>
-            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-              Passwords are salted and hashed with PBKDF2-HMAC-SHA256. Match results and
-              pending requests never expose your email or safe contact handle.
-            </p>
+      <aside className="space-y-4">
+        <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[var(--color-fg)]">Quick demo sign-in</h2>
+          <p className="text-xs text-[var(--color-muted)]">
+            Test multi-user matching and mutual-consent privacy lock without typing passwords.
+          </p>
+          <div className="space-y-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                disabled={loading}
+                onClick={() => quickLogin(acc.email)}
+                className="w-full rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3.5 py-2.5 text-left hover:border-[var(--color-accent)] transition-colors"
+              >
+                <p className="text-xs font-semibold text-[var(--color-fg)]">{acc.name}</p>
+                <p className="font-mono text-[11px] text-[var(--color-faint)]">{acc.email}</p>
+              </button>
+            ))}
           </div>
         </div>
-      </div>
-    </main>
+
+        <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 flex items-start gap-2.5 text-xs text-[var(--color-muted)]">
+          <ShieldCheck className="size-4 shrink-0 text-[var(--color-success)] mt-0.5" />
+          <p>
+            Passwords use PBKDF2-HMAC-SHA256 hashing. Contact handles remain masked until both travellers accept a connection.
+          </p>
+        </div>
+      </aside>
+    </div>
   );
-};
+}

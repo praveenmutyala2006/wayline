@@ -1,244 +1,267 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ScrambleDecode } from './TextAnimations';
 
-type SegmentFocus = 'all' | 'flight' | 'train' | 'split';
+type RouteLayer = 'all' | 'flight' | 'rail' | 'split';
 
 interface RouteCorridor3DProps {
   paused: boolean;
+  compact?: boolean;
 }
 
-const SEGMENT_META: Record<
-  SegmentFocus,
-  { code: string; label: string; detail: string }
-> = {
-  all: {
-    code: 'HYD → COK → KYJ ⑂ AMR / OCR',
-    label: 'Full multi-modal corridor',
-    detail: 'Flight arc (high) + Rail spine (ground) + Last-mile split',
-  },
-  flight: {
-    code: '6E-642 · HYD → COK',
-    label: 'Shared flight leg',
-    detail: '08:00–09:55 · Shared by Traveller A (Amritapuri) & B (Oachira)',
-  },
-  train: {
-    code: '16305-ERS · COK → KYJ',
-    label: 'Shared train corridor',
-    detail: '12:00–14:30 · Shared Ernakulam → Kayamkulam before diverging',
-  },
-  split: {
-    code: 'KYJ ⑂ AMR / OCR',
-    label: 'Diverging final legs',
-    detail: 'Traveller A heads to Amritapuri · Traveller B continues to Oachira',
-  },
-};
+const LAYER_LABELS: { id: RouteLayer; label: string }[] = [
+  { id: 'all', label: 'All legs' },
+  { id: 'flight', label: 'Flight arc' },
+  { id: 'rail', label: 'Rail spine' },
+  { id: 'split', label: 'Final split' },
+];
 
-export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
-  const mountRef = useRef<HTMLDivElement>(null);
-  const [focus, setFocus] = useState<SegmentFocus>('all');
-  const focusRef = useRef<SegmentFocus>('all');
-  focusRef.current = focus;
+export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(paused);
+  const [layer, setLayer] = useState<RouteLayer>('all');
+  const layerRef = useRef<RouteLayer>('all');
 
   useEffect(() => {
-    const container = mountRef.current;
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    layerRef.current = layer;
+  }, [layer]);
+
+  useEffect(() => {
+    const container = containerRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 440;
-    const height = 270;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const width = container.clientWidth || 540;
+    const height = container.clientHeight || 360;
 
-    let renderer: THREE.WebGLRenderer | null = null;
+    let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch {
       return;
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
+    renderer.setClearColor(0x000000, 0);
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 2.3, 6.2);
-    camera.lookAt(0, 0.2, 0);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    camera.position.set(0.4, 2.35, 6.2);
+    camera.lookAt(0, 0.25, 0);
 
     const group = new THREE.Group();
     scene.add(group);
 
-    const grid = new THREE.GridHelper(10, 14, 0xd0d7de, 0xeaeef2);
-    grid.position.y = -0.6;
+    // Subtle railway coordinate grid floor
+    const grid = new THREE.GridHelper(9.2, 18, 0x263244, 0x151c26);
+    grid.position.y = -0.85;
     group.add(grid);
 
-    const pHYD = new THREE.Vector3(-3.0, -0.2, 0.2);
-    const pCOK = new THREE.Vector3(-0.6, -0.2, 0.0);
-    const pKYJ = new THREE.Vector3(1.6, -0.2, -0.1);
-    const pAMR = new THREE.Vector3(3.1, -0.2, -1.1);
-    const pOCR = new THREE.Vector3(3.1, -0.2, 1.0);
-
-    const makeTube = (points: THREE.Vector3[], color: number, radius = 0.048) => {
-      const curve = new THREE.CatmullRomCurve3(points);
-      const geo = new THREE.TubeGeometry(curve, 40, radius, 8, false);
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.95,
-      });
-      return new THREE.Mesh(geo, mat);
-    };
-
-    // Primer Cobalt flight arc HYD -> COK
-    const flightTube = makeTube(
-      [pHYD, new THREE.Vector3(-1.8, 1.45, 0.1), pCOK],
-      0x0550ae,
-      0.052
-    );
-    // Semantic Green rail spine COK -> KYJ
-    const trainTube = makeTube(
-      [pCOK, new THREE.Vector3(0.5, 0.08, -0.05), pKYJ],
-      0x1a7f37,
-      0.058
-    );
-    // Split branches KYJ -> Amritapuri (ink) & KYJ -> Oachira (amber)
-    const splitAmr = makeTube([pKYJ, pAMR], 0x1f2328, 0.038);
-    const splitOcr = makeTube([pKYJ, pOCR], 0x9a6700, 0.038);
-
-    group.add(flightTube, trainTube, splitAmr, splitOcr);
-
-    const nodePositions = [
-      { pos: pHYD, color: 0x0550ae },
-      { pos: pCOK, color: 0x1a7f37 },
-      { pos: pKYJ, color: 0x1a7f37 },
-      { pos: pAMR, color: 0x1f2328 },
-      { pos: pOCR, color: 0x9a6700 },
+    const nodes = [
+      { pos: new THREE.Vector3(-2.6, 0.2, 0.7), color: 0xc8ff3d },   // Hyderabad
+      { pos: new THREE.Vector3(-0.35, 0.55, 0.15), color: 0xc8ff3d }, // Kochi hub
+      { pos: new THREE.Vector3(1.55, 0.15, -0.3), color: 0x61d7ff }, // Kayamkulam
+      { pos: new THREE.Vector3(2.55, 0.05, 0.35), color: 0xc8ff3d }, // Amritapuri (A)
+      { pos: new THREE.Vector3(2.5, 0.05, -0.95), color: 0x61d7ff }, // Oachira (B)
     ];
-    nodePositions.forEach(({ pos, color }) => {
-      const geo = new THREE.SphereGeometry(0.11, 16, 16);
-      const mat = new THREE.MeshBasicMaterial({ color });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(pos);
-      group.add(mesh);
-    });
 
-    const pulseGeo = new THREE.SphereGeometry(0.095, 12, 12);
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x1f2328 });
-    const pulse = new THREE.Mesh(pulseGeo, pulseMat);
-    group.add(pulse);
-
-    const sharedCurve = new THREE.CatmullRomCurve3([
-      pHYD,
-      new THREE.Vector3(-1.8, 1.45, 0.1),
-      pCOK,
-      new THREE.Vector3(0.5, 0.08, -0.05),
-      pKYJ,
+    const flightCurve = new THREE.CatmullRomCurve3([
+      nodes[0].pos,
+      new THREE.Vector3(-1.45, 1.48, 0.42),
+      nodes[1].pos,
+    ]);
+    const railCurve = new THREE.CatmullRomCurve3([
+      nodes[1].pos,
+      new THREE.Vector3(0.6, 0.28, -0.05),
+      nodes[2].pos,
+    ]);
+    const splitCurveA = new THREE.CatmullRomCurve3([
+      nodes[2].pos,
+      new THREE.Vector3(2.05, 0.12, 0.05),
+      nodes[3].pos,
+    ]);
+    const splitCurveB = new THREE.CatmullRomCurve3([
+      nodes[2].pos,
+      new THREE.Vector3(2.0, 0.1, -0.65),
+      nodes[4].pos,
     ]);
 
-    let t = 0;
-    let targetRotY = -0.18;
-    let rafId = 0;
+    const matFlight = new THREE.MeshBasicMaterial({ color: 0xc8ff3d, transparent: true, opacity: 0.92 });
+    const matRail = new THREE.MeshBasicMaterial({ color: 0x61d7ff, transparent: true, opacity: 0.92 });
+    const matSplitA = new THREE.MeshBasicMaterial({ color: 0xc8ff3d, transparent: true, opacity: 0.65 });
+    const matSplitB = new THREE.MeshBasicMaterial({ color: 0x61d7ff, transparent: true, opacity: 0.65 });
 
+    const flightMesh = new THREE.Mesh(new THREE.TubeGeometry(flightCurve, 44, 0.042, 10, false), matFlight);
+    const railMesh = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.042, 10, false), matRail);
+    const splitMeshA = new THREE.Mesh(new THREE.TubeGeometry(splitCurveA, 22, 0.03, 8, false), matSplitA);
+    const splitMeshB = new THREE.Mesh(new THREE.TubeGeometry(splitCurveB, 22, 0.03, 8, false), matSplitB);
+
+    group.add(flightMesh, railMesh, splitMeshA, splitMeshB);
+
+    nodes.forEach((n, idx) => {
+      const radius = idx === 1 ? 0.105 : 0.072;
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 18, 18),
+        new THREE.MeshBasicMaterial({ color: n.color })
+      );
+      sphere.position.copy(n.pos);
+      group.add(sphere);
+
+      if (idx === 1 || idx === 2) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.14, 0.17, 32),
+          new THREE.MeshBasicMaterial({
+            color: idx === 1 ? 0xc8ff3d : 0xffca5c,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.65,
+          })
+        );
+        ring.position.copy(n.pos);
+        ring.rotation.x = -Math.PI / 2;
+        group.add(ring);
+      }
+    });
+
+    const pulseA = new THREE.Mesh(
+      new THREE.SphereGeometry(0.068, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0xc8ff3d })
+    );
+    const pulseB = new THREE.Mesh(
+      new THREE.SphereGeometry(0.062, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0x61d7ff })
+    );
+    group.add(pulseA, pulseB);
+
+    let pointerX = 0;
+    let pointerY = 0;
     const onPointerMove = (e: PointerEvent) => {
       const rect = container.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      targetRotY = nx * 0.65;
+      pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     };
     container.addEventListener('pointermove', onPointerMove);
 
-    const animate = () => {
-      const active = focusRef.current;
-      (flightTube.material as THREE.MeshBasicMaterial).opacity =
-        active === 'all' || active === 'flight' ? 1 : 0.18;
-      (trainTube.material as THREE.MeshBasicMaterial).opacity =
-        active === 'all' || active === 'train' ? 1 : 0.18;
-      (splitAmr.material as THREE.MeshBasicMaterial).opacity =
-        active === 'all' || active === 'split' ? 0.95 : 0.18;
-      (splitOcr.material as THREE.MeshBasicMaterial).opacity =
-        active === 'all' || active === 'split' ? 0.95 : 0.18;
+    const onResize = () => {
+      if (!container) return;
+      const w = container.clientWidth || 540;
+      const h = container.clientHeight || 360;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', onResize);
 
-      if (!paused && !prefersReduced) {
-        t = (t + 0.0042) % 1;
-        pulse.position.copy(sharedCurve.getPointAt(t));
-        group.rotation.y += (targetRotY - group.rotation.y) * 0.05;
-      } else {
-        pulse.position.copy(sharedCurve.getPointAt(0.5));
+    let rafId = 0;
+    let t = 0;
+    const animate = () => {
+      rafId = requestAnimationFrame(animate);
+      if (!pausedRef.current) {
+        t += 0.0085;
       }
 
-      renderer?.render(scene, camera);
-      rafId = requestAnimationFrame(animate);
+      const activeLayer = layerRef.current;
+      matFlight.opacity = activeLayer === 'all' || activeLayer === 'flight' ? 0.95 : 0.14;
+      matRail.opacity = activeLayer === 'all' || activeLayer === 'rail' ? 0.95 : 0.14;
+      matSplitA.opacity = activeLayer === 'all' || activeLayer === 'split' ? 0.72 : 0.12;
+      matSplitB.opacity = activeLayer === 'all' || activeLayer === 'split' ? 0.72 : 0.12;
+
+      const u = (t * 0.42) % 1;
+      if (u < 0.45) {
+        pulseA.position.copy(flightCurve.getPointAt(u / 0.45));
+      } else if (u < 0.8) {
+        pulseA.position.copy(railCurve.getPointAt((u - 0.45) / 0.35));
+      } else {
+        pulseA.position.copy(splitCurveA.getPointAt((u - 0.8) / 0.2));
+      }
+
+      const v = (t * 0.42 + 0.18) % 1;
+      if (v < 0.45) {
+        pulseB.position.copy(flightCurve.getPointAt(v / 0.45));
+      } else if (v < 0.8) {
+        pulseB.position.copy(railCurve.getPointAt((v - 0.45) / 0.35));
+      } else {
+        pulseB.position.copy(splitCurveB.getPointAt((v - 0.8) / 0.2));
+      }
+
+      const targetRotY = Math.sin(t * 0.4) * 0.16 + pointerX * 0.2;
+      const targetRotX = 0.04 + pointerY * 0.08;
+      group.rotation.y += (targetRotY - group.rotation.y) * 0.06;
+      group.rotation.x += (targetRotX - group.rotation.x) * 0.06;
+
+      renderer.render(scene, camera);
     };
-    rafId = requestAnimationFrame(animate);
+    animate();
 
     return () => {
       cancelAnimationFrame(rafId);
       container.removeEventListener('pointermove', onPointerMove);
-      renderer?.dispose();
+      window.removeEventListener('resize', onResize);
+      renderer.dispose();
     };
-  }, [paused]);
-
-  const meta = SEGMENT_META[focus];
+  }, []);
 
   return (
-    <div className="border border-[var(--color-border)] bg-white p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2.5">
-        <ScrambleDecode
-          text={meta.code}
-          triggerKey={focus}
-          className="font-mono text-xs font-semibold text-[var(--color-accent)]"
-        />
-        <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
-          Corridor Elevation (3D)
-        </span>
-      </div>
-
+    <div className="relative flex flex-col">
       <div
-        ref={mountRef}
-        className="h-[270px] w-full overflow-hidden border border-[var(--color-border)] bg-[var(--color-surface)]"
-        aria-label="3D multi-modal elevation map showing Hyderabad to Kochi flight arc, Kochi to Kayamkulam rail spine, and diverging branches to Amritapuri and Oachira"
+        ref={containerRef}
+        className={`relative w-full overflow-hidden bg-[var(--color-surface)] ${
+          compact ? 'h-[260px]' : 'h-[320px] sm:h-[360px]'
+        }`}
+        aria-label="Interactive 3D multi-modal corridor from Hyderabad to Kochi, Kayamkulam, Amritapuri, and Oachira"
       />
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {(['all', 'flight', 'train', 'split'] as SegmentFocus[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setFocus(key)}
-            className={`rounded px-2.5 py-1 font-mono text-[11px] font-medium ${
-              focus === key
-                ? 'bg-[var(--color-text)] text-white'
-                : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            {key === 'all'
-              ? 'All legs'
-              : key === 'flight'
-              ? 'Flight arc'
-              : key === 'train'
-              ? 'Rail spine'
-              : 'Final split'}
-          </button>
-        ))}
+      {/* Legend overlay matching night railway map */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4">
+        <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
+          <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent-2)]" />
+          Trip B · Hyderabad → Oachira
+        </p>
+        <p className="hidden items-center gap-2 font-mono text-[11px] text-[var(--color-faint)] sm:flex">
+          Kochi hub
+          <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-accent-3)]" />
+        </p>
       </div>
 
-      <p className="mt-2.5 text-xs text-[var(--color-text-muted)]">
-        <strong className="font-semibold text-[var(--color-text)]">{meta.label}:</strong>{' '}
-        {meta.detail}
-      </p>
+      <div className="pointer-events-none absolute inset-x-0 bottom-11 flex items-end justify-between gap-3 px-4">
+        <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
+          <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent)]" />
+          Trip A · Hyderabad → Amritapuri
+        </p>
+        <p className="hidden font-mono text-[11px] text-[var(--color-faint)] sm:block">
+          Shared flight + rail corridor
+        </p>
+      </div>
 
-      <div className="mt-3 flex items-center justify-between gap-4 border-t border-[var(--color-border)] pt-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-success)]">
-            Best match preview
-          </p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-[var(--color-text)]">
-            Ananya Nair · 2 of 3 legs shared · 265m overlap
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-line)] bg-[var(--color-surface-2)] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1">
+          {LAYER_LABELS.map((item) => {
+            const active = layer === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLayer(item.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[var(--color-accent)] text-[#080b10]'
+                    : 'text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-fg)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
-        <div className="font-mono text-2xl font-semibold text-[var(--color-success)]">
-          85%
-        </div>
+        <span className="font-mono text-[11px] text-[var(--color-faint)]">
+          {paused ? 'Paused' : 'Live 3D'}
+        </span>
       </div>
     </div>
   );
-};
+}

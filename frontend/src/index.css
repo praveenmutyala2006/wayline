@@ -1,72 +1,145 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+/*
+  Wayline Night Railway Map Design System
+  Priority-driven dark telemetry UI:
+  - Canvas: #080b10 (obsidian), Surface: #0e131a, Surface-2: #151c26, Raised: #1c2532
+  - Priority 1 (Primary Action / Best Match / Trip A): Electric Lime (#c8ff3d)
+  - Priority 2 (Companion / Trip B / Secondary Match): Cyan (#61d7ff)
+  - Priority 3 (Transfer Window / Delay / Alert): Amber (#ffca5c)
+  - Priority 4 (Verified / Privacy Unlock): Emerald (#34d399)
+  - Typography: Manrope (sans) + JetBrains Mono (tabular numerals & telemetry)
+*/
+@theme {
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: #080b10;
+  --color-surface: #0e131a;
+  --color-surface-2: #151c26;
+  --color-raised: #1c2532;
+  --color-line: rgb(238 240 245 / 0.08);
+  --color-line-strong: rgb(238 240 245 / 0.14);
+  --color-fg: #eef0f5;
+  --color-muted: #a3a9b8;
+  --color-faint: #7a8296;
+  --color-accent: #c8ff3d;
+  --color-accent-2: #61d7ff;
+  --color-accent-3: #ffca5c;
+  --color-success: #34d399;
+  --color-danger: #f87171;
+
+  --radius-control: 10px;
+  --radius-control-lg: 12px;
+  --radius-card: 18px;
+  --radius-card-sm: 12px;
+  --radius-window: 16px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
 
 @layer base {
-  :root {
-    --font-serif: 'Newsreader', Georgia, serif;
-    --font-sans: 'Manrope', system-ui, sans-serif;
-    --font-mono: 'Geist Mono', monospace;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-line);
+  }
 
-    /* Semantic Design Tokens (Primer / Carbon / GOV.UK inspired) */
-    --color-bg: #ffffff;
-    --color-surface: #f6f8fa;
-    --color-surface-raised: #ffffff;
-    --color-border: #d0d7de;
-    --color-border-strong: #8c959f;
-    --color-text: #1f2328;
-    --color-text-muted: #59636e;
-    --color-accent: #0550ae;
-    --color-accent-hover: #033d8b;
-    --color-success: #1a7f37;
-    --color-success-bg: #dafbe1;
-    --color-warning: #9a6700;
-    --color-warning-bg: #fff8c5;
-    --color-danger: #cf222e;
-    --color-danger-bg: #ffebe9;
+  html {
+    background-color: var(--color-bg);
+    color-scheme: dark;
+    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 96px;
   }
 
   body {
-    font-family: var(--font-sans);
     background-color: var(--color-bg);
-    color: var(--color-text);
-    overflow-x: hidden;
-  }
-
-  .font-serif-display {
-    font-family: var(--font-serif);
-    letter-spacing: -0.025em;
-  }
-
-  h1, h2, h3, h4, .font-display {
+    color: var(--color-fg);
     font-family: var(--font-sans);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
-  .font-mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+  ::selection {
+    background: rgb(200 255 61 / 0.28);
+    color: #fff;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(200 255 61 / 0.85);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-button, a {
-  transition: transform 140ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+/* Inset hairline + subtle top highlight for architectural depth without heavy shadows */
+@utility depth {
+  border-color: transparent;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 1px var(--depth-edge, var(--color-line-strong)),
+      inset 0 1px 0 var(--depth-highlight, rgb(255 255 255 / 0.06));
+    transition: box-shadow 200ms var(--ease-out);
+  }
 }
 
-button:active:not(:disabled) {
-  transform: scale(0.98);
+/* Fine railway map grid */
+@utility grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(238 240 245 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(238 240 245 / 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 40%, #000 20%, transparent 100%);
 }
 
-input:user-invalid,
-select:user-invalid,
-textarea:user-invalid {
-  border-color: var(--color-danger);
+/* Tagline word reveal as it crosses the reading line */
+.tagline-word {
+  display: inline-block;
+  opacity: 0.24;
+  transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
+  transform: translateY(0.12em);
+}
+.tagline-word[data-on='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tagline-word {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

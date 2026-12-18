@@ -1,129 +1,151 @@
-import { useEffect, useState } from 'react';
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { LogIn, LogOut, Pause, Play } from 'lucide-react';
 import Lenis from 'lenis';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Compass, LogOut, Pause, Play } from 'lucide-react';
+import { gsap, ScrollTrigger, prefersReduced } from './lib/gsap';
 import { WaylineProvider, useWayline } from './context/WaylineContext';
-import { AuthPage } from './pages/AuthPage';
-import { ConnectionsPage } from './pages/ConnectionsPage';
-import { HubsPage } from './pages/HubsPage';
 import { LandingPage } from './pages/LandingPage';
 import { PlannerPage } from './pages/PlannerPage';
+import { HubsPage } from './pages/HubsPage';
+import { ConnectionsPage } from './pages/ConnectionsPage';
+import { AuthPage } from './pages/AuthPage';
 
-gsap.registerPlugin(ScrollTrigger);
-
-const Shell: React.FC = () => {
-  const [motionPaused, setMotionPaused] = useState(false);
-  const { user, logout, matches, connections } = useWayline();
+function AppShell({
+  children,
+  scenePaused,
+  setScenePaused,
+}: {
+  children: ReactNode;
+  scenePaused: boolean;
+  setScenePaused: (v: boolean) => void;
+}) {
+  const { pathname } = useLocation();
+  const { savedJourneys, connections, user, logout } = useWayline();
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || motionPaused) return;
-
+    if (prefersReduced()) return;
     const lenis = new Lenis({
-      duration: 1.05,
+      duration: 1.15,
       smoothWheel: true,
     });
-
     lenis.on('scroll', ScrollTrigger.update);
-
-    const rafTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(rafTick);
+    const tick = (time: number) => lenis.raf(time * 1000);
+    gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
     return () => {
-      gsap.ticker.remove(rafTick);
+      gsap.ticker.remove(tick);
       lenis.destroy();
     };
-  }, [motionPaused]);
+  }, []);
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-3 py-1.5 text-xs font-medium sm:text-sm border-b-2 ${
-      isActive
-        ? 'border-[var(--color-accent)] text-[var(--color-text)] font-semibold'
-        : 'border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-    }`;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  const navItems = [
+    { to: '/', label: 'Overview' },
+    { to: '/plan', label: `Journey Planner (${savedJourneys.length})` },
+    { to: '/hubs', label: 'Transfer Hubs' },
+    { to: '/connections', label: `Connections (${connections.length})` },
+  ];
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-      <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <NavLink to="/" className="flex items-center gap-2">
-            <Compass className="h-5 w-5 text-[var(--color-accent)]" strokeWidth={1.75} />
-            <span className="font-display text-base font-semibold tracking-tight text-[var(--color-text)]">
-              Wayline
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-fg)] flex flex-col">
+      <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-bg)]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-6 h-16">
+          <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--color-fg)]">
+            <span className="inline-flex size-6 items-center justify-center rounded-md bg-[var(--color-surface-2)] border border-[var(--color-line-strong)]">
+              <span className="size-2 rounded-full bg-[var(--color-accent)]" />
             </span>
-          </NavLink>
+            <span>Wayline</span>
+          </Link>
 
-          <nav aria-label="Primary" className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <NavLink to="/" end className={navLinkClass}>
-              Overview
-            </NavLink>
-            <NavLink to="/plan" className={navLinkClass}>
-              Journey Planner{matches.length > 0 ? ` (${matches.length})` : ''}
-            </NavLink>
-            <NavLink to="/hubs" className={navLinkClass}>
-              Transfer Hubs
-            </NavLink>
-            <NavLink to="/connections" className={navLinkClass}>
-              Connections{connections.length > 0 ? ` (${connections.length})` : ''}
-            </NavLink>
+          <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+            {navItems.map((item) => {
+              const active = pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-[var(--color-surface-2)] text-[var(--color-accent)]'
+                      : 'text-[var(--color-muted)] hover:text-[var(--color-fg)] hover:bg-[var(--color-surface)]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
 
+          <div className="flex items-center gap-2">
             {user ? (
-              <div className="ml-2 flex items-center gap-2 border-l border-[var(--color-border)] pl-3">
-                <span className="hidden font-mono text-xs text-[var(--color-text)] sm:inline">
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline text-xs font-medium text-[var(--color-muted)]">
                   {user.displayName}
                 </span>
                 <button
                   type="button"
                   onClick={logout}
                   title="Sign out"
-                  aria-label="Sign out"
-                  className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-white px-2 py-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="size-3.5" />
                 </button>
               </div>
             ) : (
-              <NavLink
+              <Link
                 to="/auth"
-                className="ml-2 rounded bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]"
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[#080b10] hover:brightness-105"
               >
-                Sign in
-              </NavLink>
+                <LogIn className="size-3.5" /> Sign in
+              </Link>
             )}
 
             <button
               type="button"
-              onClick={() => setMotionPaused((p) => !p)}
-              aria-label={motionPaused ? 'Resume 3D motion' : 'Pause 3D motion'}
-              className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-white px-2 py-1 font-mono text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              onClick={() => setScenePaused(!scenePaused)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+              title={scenePaused ? 'Resume 3D corridor' : 'Pause 3D corridor'}
+              aria-label={scenePaused ? 'Resume 3D corridor' : 'Pause 3D corridor'}
             >
-              {motionPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {scenePaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
             </button>
-          </nav>
+          </div>
         </div>
       </header>
 
-      <Routes>
-        <Route path="/" element={<LandingPage motionPaused={motionPaused} />} />
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/plan" element={<PlannerPage />} />
-        <Route path="/hubs" element={<HubsPage />} />
-        <Route path="/connections" element={<ConnectionsPage />} />
-      </Routes>
+      <main className="flex-1">{children}</main>
+
+      <footer className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/50 py-6 text-xs text-[var(--color-faint)]">
+        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-6">
+          <p className="font-mono">
+            Wayline · Multi-Modal Partial-Journey Coordination · FastAPI + SQLite / AWS Lambda
+          </p>
+          <p>Winter Hacks 2026 · Deterministic matching · Mutual-consent privacy</p>
+        </div>
+      </footer>
     </div>
   );
-};
+}
 
 export function App() {
+  const [scenePaused, setScenePaused] = useState(false);
+
   return (
     <BrowserRouter>
       <WaylineProvider>
-        <Shell />
+        <AppShell scenePaused={scenePaused} setScenePaused={setScenePaused}>
+          <Routes>
+            <Route path="/" element={<LandingPage scenePaused={scenePaused} />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/plan" element={<PlannerPage />} />
+            <Route path="/hubs" element={<HubsPage />} />
+            <Route path="/connections" element={<ConnectionsPage />} />
+          </Routes>
+        </AppShell>
       </WaylineProvider>
     </BrowserRouter>
   );

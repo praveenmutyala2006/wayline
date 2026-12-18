@@ -1,244 +1,337 @@
-import React, { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useRef, useState } from 'react';
+import { gsap, prefersReduced, useGSAP } from '../lib/gsap';
+import CountUp from './motion/CountUp';
+import SplitText from './motion/SplitText';
 
-gsap.registerPlugin(ScrollTrigger);
-
-type RuleId = 'route' | 'time' | 'mode' | 'transfer';
-
-const RULES_DATA: {
-  id: RuleId;
-  label: string;
-  pts: string;
-  summary: string;
-  highlightLegs: number[];
-}[] = [
+const RULES = [
   {
-    id: 'route',
-    label: 'Route overlap',
-    pts: '45 pts',
-    summary: 'Shares HYD → COK (Flight) and COK → KYJ (Train) before splitting at Kayamkulam.',
-    highlightLegs: [0, 1],
+    key: 'route',
+    index: '01',
+    title: '3 of 3 shared corridor legs match',
+    tag: 'Route overlap · 45 pts',
+    body: 'Hyderabad → Kochi (Flight 6E-642) and Kochi → Kayamkulam (Train 16305-ERS) align in direction and corridor even though final destinations differ.',
+    highlights: ['a-0', 'a-1', 'b-0', 'b-1'],
   },
   {
-    id: 'time',
-    label: 'Time fit',
-    pts: '25 pts',
-    summary: 'Same flight 6E-642 (08:00) and train 16305-ERS (12:00) within ±45m tolerance.',
-    highlightLegs: [0, 1],
+    key: 'time',
+    index: '02',
+    title: 'Departure windows within 15 min',
+    tag: 'Time fit · 25 pts',
+    body: 'Departure and arrival windows overlap inside the 90-minute tolerance window so waiting at Kochi or Kayamkulam stays predictable.',
+    highlights: ['a-0', 'b-0'],
   },
   {
-    id: 'mode',
-    label: 'Same mode',
-    pts: '15 pts',
-    summary: 'Flight-to-flight and train-to-train matched separately — never merged across modes.',
-    highlightLegs: [0, 1],
+    key: 'mode',
+    index: '03',
+    title: 'Flight + Train matched separately',
+    tag: 'Same mode · 15 pts',
+    body: 'Multi-modal integrity prevents a flight leg from ever being merged with a train or bus leg. Each mode is scored independently.',
+    highlights: ['a-0', 'a-1', 'b-0', 'b-1'],
   },
   {
-    id: 'transfer',
-    label: 'Transfer hub',
-    pts: '15 pts',
-    summary: 'Both arrive at Kochi (COK) with a 125m window; Ernakulam tips filtered to fit.',
-    highlightLegs: [1],
+    key: 'transfer',
+    index: '04',
+    title: 'Meet at Kochi · 125 min transfer',
+    tag: 'Transfer fit · 15 pts',
+    body: 'Shared transfer hubs unlock verified station food, charging, and auto-stand tips filtered by your exact layover window.',
+    highlights: ['a-1', 'b-1'],
   },
 ];
 
-export const ScrollytellingSection: React.FC = () => {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [activeRule, setActiveRule] = useState<RuleId>('route');
+const DEMO_TRIPS = [
+  {
+    key: 'a',
+    name: 'Trip A · Aarav',
+    color: '#c8ff3d',
+    legs: [
+      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },
+      { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
+      { from: 'Kayamkulam', to: 'Amritapuri', mode: 'Auto · Final', depart: '14:45', shared: false },
+    ],
+  },
+  {
+    key: 'b',
+    name: 'Trip B · Ananya',
+    color: '#61d7ff',
+    legs: [
+      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:15', shared: true },
+      { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
+      { from: 'Kayamkulam', to: 'Oachira', mode: 'Bus · Final', depart: '14:50', shared: false },
+    ],
+  },
+];
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !sectionRef.current) return;
+export function ScrollytellingSection() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [activeRule, setActiveRule] = useState(0);
 
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        '.route-beam-path',
-        { strokeDashoffset: 360 },
-        {
-          strokeDashoffset: 0,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.route-split-visual',
-            start: 'top 85%',
-            end: 'bottom 45%',
-            scrub: 0.4,
-          },
-        }
-      );
-    }, sectionRef);
+  useGSAP(
+    () => {
+      const root = wrap.current;
+      if (!root) return;
+      const pathA = root.querySelector<SVGPathElement>('.path-a');
+      const pathB = root.querySelector<SVGPathElement>('.path-b');
+      const dots = gsap.utils.toArray<SVGCircleElement>('.route-dot');
+      const highlight = root.querySelector<SVGGElement>('.overlap-highlight');
+      const rings = gsap.utils.toArray<SVGCircleElement>('.pulse-ring');
+      const caption = root.querySelector<HTMLElement>('.caption-inner');
+      if (!pathA || !pathB || !highlight || !caption) return;
 
-    return () => ctx.revert();
-  }, []);
+      const lenA = pathA.getTotalLength();
+      const lenB = pathB.getTotalLength();
+      gsap.set(pathA, { strokeDasharray: lenA, strokeDashoffset: lenA });
+      gsap.set(pathB, { strokeDasharray: lenB, strokeDashoffset: lenB });
 
-  const currentRule = RULES_DATA.find((r) => r.id === activeRule) ?? RULES_DATA[0];
+      if (prefersReduced()) {
+        gsap.set([pathA, pathB], { strokeDashoffset: 0 });
+        gsap.set(dots, { opacity: 1 });
+        gsap.set([highlight, caption], { opacity: 1, y: 0 });
+        return;
+      }
+
+      gsap.set(dots, { opacity: 0 });
+      gsap.set(highlight, { opacity: 0 });
+      gsap.set(caption, { opacity: 0, y: 14 });
+      gsap.set(rings, { attr: { r: 8 }, opacity: 0 });
+
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: {
+          trigger: root.querySelector('.overlap-stage'),
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.5,
+        },
+      });
+
+      tl.to(pathA, { strokeDashoffset: 0, duration: 1.1, ease: 'power1.inOut' }, 0)
+        .to(pathB, { strokeDashoffset: 0, duration: 1.1, ease: 'power1.inOut' }, 0)
+        .to(dots, { opacity: 1, duration: 0.2, stagger: 0.05 }, 0.15)
+        .to(highlight, { opacity: 1, duration: 0.35, ease: 'power2.out' }, 0.9)
+        .fromTo(
+          rings[0],
+          { attr: { r: 8 }, opacity: 0.8 },
+          { attr: { r: 76 }, opacity: 0, duration: 0.5, ease: 'power2.out', immediateRender: false },
+          1.0
+        )
+        .fromTo(
+          rings[1],
+          { attr: { r: 8 }, opacity: 0.65 },
+          { attr: { r: 108 }, opacity: 0, duration: 0.65, ease: 'power2.out', immediateRender: false },
+          1.12
+        )
+        .to(caption, { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' }, 1.2);
+    },
+    { scope: wrap }
+  );
+
+  const currentRule = RULES[activeRule];
 
   return (
-    <section
-      ref={sectionRef}
-      id="how-it-works"
-      className="mx-auto max-w-6xl px-4 py-16 sm:px-6"
-    >
-      <div className="mb-10 border-b border-[var(--color-border)] pb-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-text-muted)]">
-          01 / Partial-overlap principle
-        </p>
-        <h2 className="mt-2 font-serif-display text-3xl font-medium text-[var(--color-text)] sm:text-4xl">
-          Same corridor, different destinations, exact shared legs
-        </h2>
-        <p className="mt-3 max-w-[56ch] text-sm leading-relaxed text-[var(--color-text-muted)] sm:text-base">
-          Wayline decomposes every trip into deterministic legs—never merging a flight
-          and a train into one opaque score.
-        </p>
-      </div>
+    <div ref={wrap}>
+      {/* Sticky Scroll Convergence Stage */}
+      <section className="overlap-stage relative h-[260vh] border-t border-[var(--color-line)]">
+        <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden">
+          <div aria-hidden className="grid-lines absolute inset-0" />
+          <div className="relative mx-auto flex h-full w-full max-w-[1180px] flex-col px-6 pt-24 pb-8">
+            <div className="shrink-0 text-center">
+              <p className="text-sm font-medium text-[var(--color-accent)]">The overlap</p>
+              <h2 className="mt-2 text-balance text-3xl font-semibold leading-[1.06] tracking-[-0.03em] sm:text-5xl">
+                <SplitText
+                  text="Where two trips become one line"
+                  tag="span"
+                  trigger="view"
+                  splitType="words"
+                  effect="rise"
+                  delay={20}
+                  duration={0.7}
+                  className="text-[var(--color-fg)]"
+                />
+              </h2>
+              <p className="mx-auto mt-3 hidden max-w-xl text-sm text-[var(--color-muted)] md:block">
+                Trip A and Trip B bend toward each other at Kochi. The legs they share light up; the final split stays separate.
+              </p>
+            </div>
 
-      {/* Scroll-Scrubbed Corridor + Interactive 4-Rule Explorer */}
-      <div className="route-split-visual grid items-start gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="border border-[var(--color-border)] bg-white p-6">
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--color-border)] pb-2.5 font-mono text-[11px] text-[var(--color-text-muted)]">
-            <span>CORRIDOR DIAGRAM</span>
-            <span>HYD → COK → KYJ</span>
-          </div>
-          <svg
-            viewBox="0 0 640 210"
-            className="w-full overflow-visible"
-            role="img"
-            aria-label="Diagram showing Traveller A and Traveller B sharing Hyderabad to Kochi by Flight and Kochi to Kayamkulam by Train before diverging"
-          >
-            <defs>
-              <linearGradient id="primerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#0550AE" />
-                <stop offset="50%" stopColor="#1A7F37" />
-                <stop offset="100%" stopColor="#1A7F37" />
-              </linearGradient>
-            </defs>
+            <div className="mx-auto mt-5 flex w-full max-w-[560px] shrink-0 flex-wrap items-center justify-between gap-4 text-xs sm:text-sm">
+              <p className="flex items-center gap-2 font-medium text-[var(--color-fg)]">
+                <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent)]" />
+                Trip A · Hyderabad → Amritapuri
+              </p>
+              <p className="flex items-center gap-2 font-medium text-[var(--color-fg)]">
+                <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent-2)]" />
+                Trip B · Hyderabad → Oachira
+              </p>
+            </div>
 
-            <path
-              d="M 40 105 L 240 105 L 430 105"
-              fill="none"
-              stroke="#D0D7DE"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <path
-              className="route-beam-path"
-              d="M 40 105 L 240 105 L 430 105"
-              fill="none"
-              stroke="url(#primerGrad)"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray="360"
-            />
+            <div className="relative flex min-h-0 flex-1 items-center justify-center py-2">
+              <div className="relative aspect-[800/460] h-full max-h-[390px] w-auto max-w-full">
+                <svg viewBox="0 0 800 460" className="h-full w-full overflow-visible" fill="none" aria-hidden>
+                  <line x1="400" y1="16" x2="400" y2="444" stroke="rgb(238 240 245 / 0.08)" strokeWidth="1" strokeDasharray="3 8" />
 
-            <path
-              d="M 430 105 C 490 105, 510 55, 585 55"
-              fill="none"
-              stroke="#1F2328"
-              strokeWidth="2.5"
-              strokeDasharray="6 6"
-            />
-            <path
-              d="M 430 105 C 490 105, 510 155, 585 155"
-              fill="none"
-              stroke="#9A6700"
-              strokeWidth="2.5"
-              strokeDasharray="6 6"
-            />
+                  <path
+                    className="path-a"
+                    d="M 320 26 L 320 140 C 320 185 385 195 400 225 C 385 255 397 295 400 325 C 400 360 355 395 335 432"
+                    stroke="#c8ff3d"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    className="path-b"
+                    d="M 480 26 L 480 140 C 480 185 415 195 400 225 C 415 255 403 295 400 325 C 400 360 445 395 465 432"
+                    stroke="#61d7ff"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
 
-            <circle cx="40" cy="105" r="8" fill="#FFFFFF" stroke="#0550AE" strokeWidth="3" />
-            <text x="40" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
-              HYD
-            </text>
+                  <g className="overlap-highlight">
+                    <path d="M 400 225 L 400 325" stroke="#c8ff3d" strokeWidth="22" strokeLinecap="round" opacity="0.14" />
+                    <path d="M 400 225 L 400 325" stroke="#c8ff3d" strokeWidth="4.5" strokeLinecap="round" />
+                  </g>
 
-            <circle cx="240" cy="105" r="9" fill="#FFFFFF" stroke="#1A7F37" strokeWidth="3" />
-            <text x="240" y="78" textAnchor="middle" fill="#59636E" fontSize="11" fontFamily="Geist Mono">
-              Transfer hub
-            </text>
-            <text x="240" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
-              COK (Kochi)
-            </text>
+                  <circle className="pulse-ring" cx="400" cy="225" r="8" stroke="#c8ff3d" strokeWidth="1.5" />
+                  <circle className="pulse-ring" cx="400" cy="325" r="8" stroke="#ffca5c" strokeWidth="1.5" />
 
-            <circle cx="430" cy="105" r="8" fill="#FFFFFF" stroke="#1A7F37" strokeWidth="3" />
-            <text x="430" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
-              KYJ (Split)
-            </text>
+                  <circle className="route-dot" cx="320" cy="26" r="5" fill="#c8ff3d" />
+                  <circle className="route-dot" cx="480" cy="26" r="5" fill="#61d7ff" />
+                  <circle className="route-dot" cx="400" cy="225" r="6" fill="#eef0f5" />
+                  <circle className="route-dot" cx="400" cy="325" r="6" fill="#ffca5c" />
+                  <circle className="route-dot" cx="335" cy="432" r="5" fill="#c8ff3d" />
+                  <circle className="route-dot" cx="465" cy="432" r="5" fill="#61d7ff" />
+                </svg>
+              </div>
+            </div>
 
-            <circle cx="585" cy="55" r="6" fill="#1F2328" />
-            <text x="585" y="36" textAnchor="middle" fill="#1F2328" fontSize="11" fontFamily="Geist Mono">
-              Amritapuri (A)
-            </text>
-
-            <circle cx="585" cy="155" r="6" fill="#9A6700" />
-            <text x="585" y="180" textAnchor="middle" fill="#9A6700" fontSize="11" fontFamily="Geist Mono">
-              Oachira (B)
-            </text>
-          </svg>
-
-          <div className="mt-4 grid gap-2 border-t border-[var(--color-border)] pt-4 sm:grid-cols-3 font-mono text-[11px]">
-            {[
-              { idx: 0, label: 'Leg 1 · HYD → COK', sub: 'Flight 6E-642' },
-              { idx: 1, label: 'Leg 2 · COK → KYJ', sub: 'Train 16305-ERS' },
-              { idx: 2, label: 'Leg 3 · KYJ → Final', sub: 'Amritapuri / Oachira' },
-            ].map((chip) => {
-              const active = currentRule.highlightLegs.includes(chip.idx);
-              return (
-                <div
-                  key={chip.idx}
-                  className={`border px-3 py-2 transition-colors ${
-                    active
-                      ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/[0.06] text-[var(--color-text)]'
-                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
-                  }`}
-                >
-                  <div className="font-semibold">{chip.label}</div>
-                  <div>{chip.sub}</div>
-                </div>
-              );
-            })}
+            <div className="caption-inner shrink-0 text-center">
+              <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-accent)]">Overlap found</p>
+              <p className="mt-1 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl tabular-nums">
+                <CountUp to={2} duration={0.8} className="text-[var(--color-fg)]" /> of 3 legs match ·{' '}
+                <CountUp to={85} duration={1.1} className="text-[var(--color-accent)]" />
+                <span className="text-[var(--color-accent)]">%</span>{' '}
+                <span className="text-base font-normal text-[var(--color-muted)]">overlap score</span>
+              </p>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div className="space-y-3">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--color-text-muted)]">
-            Inspect scoring rules (100-pt deterministic engine)
-          </div>
-          <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
-            {RULES_DATA.map((r) => {
-              const selected = r.id === activeRule;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setActiveRule(r.id)}
-                  className={`flex w-full items-center justify-between px-4 py-3 text-left transition-colors ${
-                    selected
-                      ? 'bg-[var(--color-text)] text-white'
-                      : 'hover:bg-[var(--color-surface)]'
-                  }`}
-                >
-                  <span className="text-sm font-medium">{r.label}</span>
-                  <span
-                    className={`font-mono text-xs ${
-                      selected ? 'text-white' : 'text-[var(--color-accent)]'
-                    }`}
-                  >
-                    {r.pts}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="border-l-4 border-[var(--color-accent)] border-y border-r border-y-[var(--color-border)] border-r-[var(--color-border)] bg-white p-4">
-            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--color-accent)]">
-              {currentRule.label} · {currentRule.pts}
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
-              {currentRule.summary}
+      {/* Four Rules Interactive Leg Diagram */}
+      <section id="scoring" className="relative scroll-mt-24 border-t border-[var(--color-line)] py-20 sm:py-28">
+        <div className="mx-auto max-w-[1180px] px-6">
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium text-[var(--color-accent)]">How it works</p>
+            <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
+              <SplitText
+                text="Four rules. One reason for every point."
+                tag="span"
+                trigger="view"
+                splitType="words"
+                effect="rise"
+                delay={22}
+                duration={0.7}
+                textAlign="left"
+                className="text-[var(--color-fg)]"
+              />
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--color-muted)]">
+              Wayline scores every candidate leg by leg without black-box AI. Hover or tap a rule to light up the exact legs it evaluates.
             </p>
           </div>
+
+          <div className="mt-10 grid items-start gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
+            {/* Left: Leg tile diagram */}
+            <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 sm:p-6">
+              <div className="flex flex-col gap-6">
+                {DEMO_TRIPS.map((trip) => (
+                  <div key={trip.key}>
+                    <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
+                      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: trip.color }} />
+                      {trip.name}
+                    </p>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {trip.legs.map((leg, index) => {
+                        const id = `${trip.key}-${index}`;
+                        const lit = currentRule.highlights.includes(id);
+                        return (
+                          <div
+                            key={id}
+                            className={`relative rounded-[12px] p-3 transition-all duration-300 ${
+                              lit ? 'bg-[var(--color-raised)] opacity-100' : 'bg-[var(--color-surface-2)] opacity-40'
+                            }`}
+                          >
+                            <p className="text-[13px] font-semibold leading-tight text-[var(--color-fg)]">
+                              {leg.from} <span className="font-normal text-[var(--color-faint)]">→</span> {leg.to}
+                            </p>
+                            <p className="mt-1.5 font-mono text-[11px] text-[var(--color-muted)]">
+                              {leg.mode} · {leg.depart}
+                            </p>
+                            {leg.shared && (
+                              <span aria-hidden className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-[var(--color-accent)]" />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="mt-4 flex items-center gap-2 text-xs text-[var(--color-faint)]">
+                <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-accent)]" />
+                Lime dot marks a leg inside the shared corridor
+              </p>
+
+              <div className="mt-5 rounded-[12px] bg-[var(--color-surface-2)] p-5">
+                <p className="font-mono text-xs font-medium text-[var(--color-accent)]">{currentRule.tag}</p>
+                <p className="mt-1.5 text-lg font-semibold text-[var(--color-fg)]">{currentRule.title}</p>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{currentRule.body}</p>
+              </div>
+            </div>
+
+            {/* Right: 4 interactive rules */}
+            <div>
+              <ol className="flex flex-col gap-2">
+                {RULES.map((item, idx) => {
+                  const selected = idx === activeRule;
+                  return (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setActiveRule(idx)}
+                        onPointerEnter={() => setActiveRule(idx)}
+                        onFocus={() => setActiveRule(idx)}
+                        className={`flex w-full items-start gap-4 rounded-[12px] px-4 py-4 text-left transition-colors duration-200 ${
+                          selected
+                            ? 'bg-[var(--color-surface-2)]'
+                            : 'bg-transparent hover:bg-[var(--color-surface-2)]/60'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 font-mono text-xs ${
+                            selected ? 'text-[var(--color-accent)]' : 'text-[var(--color-faint)]'
+                          }`}
+                        >
+                          {item.index}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-base font-semibold text-[var(--color-fg)] sm:text-lg">
+                            {item.title}
+                          </span>
+                          <span className="mt-1 block font-mono text-xs text-[var(--color-muted)]">{item.tag}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="mt-3 px-4 text-xs text-[var(--color-faint)]">
+                Hover, tap or tab through the rules to move the highlight.
+              </p>
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
-};
+}

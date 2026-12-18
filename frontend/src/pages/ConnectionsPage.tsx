@@ -1,181 +1,144 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Lock, ShieldCheck, Unlink, X } from 'lucide-react';
+import { Lock, ShieldCheck, Check, X, Ban } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
 
-export const ConnectionsPage: React.FC = () => {
-  const { user, connections, setConnections } = useWayline();
+export function ConnectionsPage() {
+  const { user, connections, refreshConnections, blockUser } = useWayline();
 
-  const handleUpdateConnection = async (
+  const respond = async (
     connectionId: string,
     status: 'accepted' | 'declined' | 'withdrawn' | 'disconnected'
   ) => {
-    try {
-      const updated = await waylineApi.updateConnection(connectionId, status);
-      setConnections((prev) =>
-        prev.map((c) => (c.connectionId === connectionId ? updated : c))
-      );
-    } catch {
-      // ignore
-    }
+    await waylineApi.updateConnection(connectionId, status);
+    await refreshConnections();
   };
 
-  if (!user) {
-    return (
-      <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
-        <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
-          <Lock className="mx-auto h-7 w-7 text-[var(--color-text-muted)]" strokeWidth={1.5} />
-          <h1 className="mt-3 font-serif-display text-2xl font-medium text-[var(--color-text)]">
-            Sign in to view your connections
-          </h1>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Private connection requests and mutual contact details are protected behind
-            authenticated sessions.
-          </p>
-          <Link
-            to="/auth"
-            className="mt-5 inline-block rounded bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)]"
-          >
-            Sign in or create account
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-6 border-b border-[var(--color-border)] pb-5">
-        <p className="font-mono text-xs text-[var(--color-text-muted)]">Connections &amp; Safety</p>
-        <h1 className="mt-1 font-serif-display text-3xl font-medium text-[var(--color-text)]">
-          Mutual travel introductions
-        </h1>
-        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-          Contact handles remain hidden while pending and unlock only after both
-          travellers accept.
+    <div className="mx-auto max-w-[1180px] px-6 py-10 space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-line)] pb-6">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-success)]">
+            Mutual-Consent Connections
+          </p>
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-[var(--color-fg)]">
+            Connection requests & privacy lock
+          </h1>
+        </div>
+        <p className="font-mono text-xs text-[var(--color-muted)]">
+          {connections.length} total records
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1.25fr_0.75fr]">
-        <div>
-          {connections.length === 0 ? (
-            <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
-              <p className="text-sm font-medium text-[var(--color-text)]">
-                No connection requests yet
-              </p>
-              <Link
-                to="/plan"
-                className="mt-3 inline-block rounded bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)]"
-              >
-                Go to Journey Planner
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
-              {connections.map((c) => {
-                const isReceiver = c.receiverId === user.userId;
-                const isRequester = c.requesterId === user.userId;
-
-                return (
-                  <div key={c.connectionId} className="p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--color-text)]">
-                          {c.requesterName} → {c.receiverName}
-                        </p>
-                        <p className="mt-0.5 font-mono text-xs text-[var(--color-text-muted)]">
-                          Shared: {c.matchedSegment.from} → {c.matchedSegment.to} (
-                          {c.matchedSegment.mode}) · Status:{' '}
-                          <strong className="text-[var(--color-text)]">{c.status}</strong>
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {c.status === 'pending' && isReceiver && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateConnection(c.connectionId, 'accepted')}
-                              className="inline-flex items-center gap-1 rounded bg-[var(--color-success)] px-3 py-1.5 text-xs font-semibold text-white"
-                            >
-                              <Check className="h-3.5 w-3.5" />
-                              Accept
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateConnection(c.connectionId, 'declined')}
-                              className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              Decline
-                            </button>
-                          </>
-                        )}
-
-                        {c.status === 'pending' && isRequester && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateConnection(c.connectionId, 'withdrawn')}
-                            className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            Withdraw
-                          </button>
-                        )}
-
-                        {c.status === 'accepted' && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateConnection(c.connectionId, 'disconnected')}
-                            className="inline-flex items-center gap-1 rounded border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-3 py-1.5 text-xs font-medium text-[var(--color-danger)]"
-                          >
-                            <Unlink className="h-3.5 w-3.5" />
-                            Disconnect
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {c.status === 'accepted' && c.peerSafeContact ? (
-                      <div className="border-l-4 border-[var(--color-success)] bg-[var(--color-success-bg)]/50 px-3 py-2 text-xs text-[var(--color-text)]">
-                        <span className="font-mono font-semibold text-[var(--color-success)]">
-                          MUTUAL CONTACT UNLOCKED:
-                        </span>{' '}
-                        {c.peerSafeContact}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 bg-[var(--color-surface)] px-3 py-2 text-xs text-[var(--color-text-muted)]">
-                        <Lock className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          {c.status === 'pending'
-                            ? 'Safe contact handle stays hidden until both travellers accept.'
-                            : 'Contact access revoked.'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {!user ? (
+        <div className="depth relative rounded-[16px] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-muted)]">
+          <Link to="/auth" className="font-semibold text-[var(--color-accent)] underline">
+            Sign in
+          </Link>{' '}
+          to view and manage your mutual-consent travel connections.
         </div>
+      ) : connections.length === 0 ? (
+        <div className="depth relative rounded-[16px] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-muted)]">
+          No connection requests yet. Go to{' '}
+          <Link to="/plan" className="font-semibold text-[var(--color-accent)] underline">
+            Journey Planner
+          </Link>{' '}
+          to connect with overlapping travellers.
+        </div>
+      ) : (
+        <div className="depth relative divide-y divide-[var(--color-line)] rounded-[16px] bg-[var(--color-surface)] overflow-hidden">
+          {connections.map((conn) => {
+            const isRecipient = conn.receiverId === user.userId;
+            const unlocked = conn.status === 'accepted';
+            const peerId = isRecipient ? conn.requesterId : conn.receiverId;
+            const peerName = isRecipient ? conn.requesterName : conn.receiverName;
 
-        <aside className="h-fit border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[var(--color-success)]" />
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">
-              Safety guardrails
-            </h2>
-          </div>
-          <ul className="space-y-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
-            <li>• Mutual acceptance required before safe contact handles unlock.</li>
-            <li>• No public live-location GPS tracking.</li>
-            <li>• No phone numbers exposed in match results or pending requests.</li>
-            <li>• Adult-only (18+) authenticated access with instant disconnect &amp; block.</li>
-          </ul>
-        </aside>
-      </div>
-    </main>
+            return (
+              <div key={conn.connectionId} className="p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-semibold text-[var(--color-fg)]">
+                      {conn.requesterName} → {conn.receiverName}
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${
+                        unlocked
+                          ? 'bg-[var(--color-success)]/15 text-[var(--color-success)]'
+                          : 'bg-[var(--color-surface-2)] text-[var(--color-muted)]'
+                      }`}
+                    >
+                      Status: {conn.status}
+                    </span>
+                  </div>
+                  <p className="font-mono text-xs text-[var(--color-accent-2)]">
+                    {conn.matchedSegment.from} → {conn.matchedSegment.to} ({conn.matchedSegment.mode} ·{' '}
+                    {conn.matchedSegment.overlapStart}–{conn.matchedSegment.overlapEnd})
+                  </p>
+
+                  {unlocked && conn.peerSafeContact ? (
+                    <p className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-success)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--color-success)]">
+                      <ShieldCheck className="size-3.5" /> MUTUAL CONTACT UNLOCKED: {conn.peerSafeContact}
+                    </p>
+                  ) : (
+                    <p className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--color-faint)]">
+                      <Lock className="size-3.5 text-[var(--color-accent-3)]" />
+                      {conn.status === 'pending'
+                        ? 'Contact masked until mutual acceptance.'
+                        : 'Contact access revoked.'}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {conn.status === 'pending' && isRecipient && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => respond(conn.connectionId, 'accepted')}
+                        className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#080b10]"
+                      >
+                        <Check className="size-3.5" /> Accept
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => respond(conn.connectionId, 'declined')}
+                        className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)]"
+                      >
+                        <X className="size-3.5" /> Decline
+                      </button>
+                    </>
+                  )}
+                  {conn.status === 'accepted' && (
+                    <button
+                      type="button"
+                      onClick={() => respond(conn.connectionId, 'disconnected')}
+                      className="rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+                    >
+                      Disconnect
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => blockUser(peerId, peerName)}
+                    className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-3 py-1.5 text-xs font-medium text-[var(--color-danger)]"
+                  >
+                    <Ban className="size-3.5" /> Block
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <aside className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5 space-y-2">
+        <h2 className="text-sm font-semibold text-[var(--color-fg)]">Safety guardrails</h2>
+        <ul className="space-y-1.5 text-xs text-[var(--color-muted)] list-disc pl-4">
+          <li>Contact handles are never exposed in public match results or pending requests.</li>
+          <li>IDOR checks enforce that only request participants can read or mutate connection state.</li>
+          <li>Blocking immediately revokes contact access and excludes the user from future matches.</li>
+        </ul>
+      </aside>
+    </div>
   );
-};
+}
