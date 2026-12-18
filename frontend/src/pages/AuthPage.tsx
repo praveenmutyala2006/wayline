@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, ShieldCheck } from 'lucide-react';
-import { SpotlightCard } from '../components/ReactBits';
 import { DEMO_ACCOUNTS, useWayline } from '../context/WaylineContext';
 
 export const AuthPage: React.FC = () => {
@@ -61,31 +60,27 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      <div className="mb-8 border-b border-[#DDE3EC] pb-6">
-        <p className="font-mono text-xs text-[#526075]">Account &amp; Privacy</p>
-        <h1 className="mt-1 font-display text-3xl font-semibold text-[#162032]">
+    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="mb-6 border-b border-[var(--color-border)] pb-5">
+        <p className="font-mono text-xs text-[var(--color-text-muted)]">Account &amp; Privacy</p>
+        <h1 className="mt-1 font-serif-display text-3xl font-medium text-[var(--color-text)]">
           {mode === 'login' ? 'Sign in to Wayline' : 'Create your Wayline account'}
         </h1>
-        <p className="mt-2 text-sm text-[#526075]">
-          Your safe contact handle stays hidden from all travellers until both sides
-          mutually accept a connection request.
-        </p>
       </div>
 
       <div className="grid gap-8 md:grid-cols-[1.15fr_0.85fr]">
-        <SpotlightCard className="p-6">
-          <div className="mb-5 flex gap-2 border-b border-[#DDE3EC] pb-3">
+        <div className="border border-[var(--color-border)] bg-white p-6">
+          <div className="mb-5 flex gap-2 border-b border-[var(--color-border)] pb-3">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError('');
               }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+              className={`rounded px-3.5 py-1.5 text-xs font-semibold ${
                 mode === 'login'
-                  ? 'bg-[#162032] text-white'
-                  : 'text-[#526075] hover:text-[#162032]'
+                  ? 'bg-[var(--color-text)] text-white'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
               }`}
             >
               Sign in
@@ -98,10 +93,10 @@ export const AuthPage: React.FC = () => {
                 setPassword('');
                 setError('');
               }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+              className={`rounded px-3.5 py-1.5 text-xs font-semibold ${
                 mode === 'signup'
-                  ? 'bg-[#162032] text-white'
-                  : 'text-[#526075] hover:text-[#162032]'
+                  ? 'bg-[var(--color-text)] text-white'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
               }`}
             >
               Create account (18+)
@@ -111,7 +106,7 @@ export const AuthPage: React.FC = () => {
           {error && (
             <div
               role="alert"
-              className="mb-4 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+              className="mb-4 border-l-4 border-[var(--color-danger)] bg-[var(--color-danger-bg)] px-3 py-2 text-xs font-medium text-[var(--color-danger)]"
             >
               {error}
             </div>
@@ -121,7 +116,7 @@ export const AuthPage: React.FC = () => {
             {mode === 'signup' && (
               <>
                 <div>
-                  <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-[#526075]">
+                  <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
                     Full name
                   </label>
                   <input
@@ -130,11 +125,11 @@ export const AuthPage: React.FC = () => {
                     required
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
+                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="auth-tag" className="mb-1 block text-xs font-medium text-[#526075]">
+                  <label htmlFor="auth-tag" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
                     Campus or traveller role
                   </label>
                   <input
@@ -143,12 +138,12 @@ export const AuthPage: React.FC = () => {
                     placeholder="e.g. B.Tech · Amritapuri"
                     value={travellerTag}
                     onChange={(e) => setTravellerTag(e.target.value)}
-                    className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
+                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="auth-contact" className="mb-1 block text-xs font-medium text-[#526075]">
-                    Safe contact / meetup note (hidden until mutual accept)
+                  <label htmlFor="auth-contact" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
+                    Safe contact handle (hidden until mutual accept)
                   </label>
                   <input
                     id="auth-contact"
@@ -157,14 +152,14 @@ export const AuthPage: React.FC = () => {
                     placeholder="e.g. Telegram: @yourhandle · Meet at Gate 1"
                     value={safeContact}
                     onChange={(e) => setSafeContact(e.target.value)}
-                    className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
+                    className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
                   />
                 </div>
               </>
             )}
 
             <div>
-              <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[#526075]">
+              <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
                 Email
               </label>
               <input
@@ -174,12 +169,12 @@ export const AuthPage: React.FC = () => {
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
+                className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label htmlFor="auth-pass" className="mb-1 block text-xs font-medium text-[#526075]">
+              <label htmlFor="auth-pass" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
                 Password
               </label>
               <input
@@ -190,22 +185,22 @@ export const AuthPage: React.FC = () => {
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
+                className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
               />
             </div>
 
             {mode === 'signup' && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-2.5 text-xs text-[#526075]">
+              <div className="flex items-start gap-2.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-xs text-[var(--color-text-muted)]">
                 <input
                   id="auth-age"
                   type="checkbox"
                   required
                   checked={confirmAdult}
                   onChange={(e) => setConfirmAdult(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded accent-[#0D6E52]"
+                  className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
                 />
-                <label htmlFor="auth-age" className="leading-relaxed">
-                  I confirm I am <strong className="text-[#162032]">18+ years old</strong>.
+                <label htmlFor="auth-age">
+                  I confirm I am <strong className="text-[var(--color-text)]">18+ years old</strong>.
                 </label>
               </div>
             )}
@@ -213,7 +208,7 @@ export const AuthPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-[#0D6E52] py-2.5 text-sm font-semibold text-white hover:bg-[#0b5c45] disabled:opacity-60"
+              className="w-full rounded bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
             >
               {loading
                 ? 'Authenticating...'
@@ -222,53 +217,53 @@ export const AuthPage: React.FC = () => {
                 : 'Create account'}
             </button>
           </form>
-        </SpotlightCard>
+        </div>
 
         <div className="space-y-4">
-          <SpotlightCard className="p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[#0D6E52]" />
-              <h2 className="font-display text-sm font-semibold text-[#162032]">
-                Quick demo sign-in (test mutual accept)
+          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+            <div className="mb-2.5 flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[var(--color-accent)]" />
+              <h2 className="text-sm font-semibold text-[var(--color-text)]">
+                Quick demo sign-in
               </h2>
             </div>
-            <p className="mb-3 text-xs text-[#526075]">
-              Sign in as Aarav to send a connection request, then sign in as Ananya to
-              accept it and unlock her private contact handle.
+            <p className="mb-3 text-xs text-[var(--color-text-muted)]">
+              Sign in as Aarav to send a request, then sign in as Ananya to accept and
+              unlock her contact handle.
             </p>
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
                   type="button"
                   disabled={loading}
                   onClick={() => handleDemoLogin(acc.email)}
-                  className="flex w-full items-center justify-between rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-2 text-left text-xs hover:border-[#0D6E52]"
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-[var(--color-surface)]"
                 >
                   <div>
-                    <div className="font-semibold text-[#162032]">{acc.name}</div>
-                    <div className="font-mono text-[11px] text-[#526075]">{acc.email}</div>
+                    <div className="font-semibold text-[var(--color-text)]">{acc.name}</div>
+                    <div className="font-mono text-[11px] text-[var(--color-text-muted)]">{acc.email}</div>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold text-[#0D6E52]">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--color-accent)]">
                     Sign in →
                   </span>
                 </button>
               ))}
             </div>
-          </SpotlightCard>
+          </div>
 
-          <SpotlightCard className="p-5">
+          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
             <div className="mb-2 flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#0D6E52]" />
-              <h2 className="font-display text-sm font-semibold text-[#162032]">
+              <ShieldCheck className="h-4 w-4 text-[var(--color-success)]" />
+              <h2 className="text-sm font-semibold text-[var(--color-text)]">
                 Privacy guarantee
               </h2>
             </div>
-            <p className="text-xs leading-relaxed text-[#526075]">
+            <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
               Passwords are salted and hashed with PBKDF2-HMAC-SHA256. Match results and
               pending requests never expose your email or safe contact handle.
             </p>
-          </SpotlightCard>
+          </div>
         </div>
       </div>
     </main>

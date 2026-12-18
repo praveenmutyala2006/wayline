@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { MarkerHighlight, SplitHalves } from './TextAnimations';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -53,19 +52,6 @@ export const ScrollytellingSection: React.FC = () => {
     if (prefersReduced || !sectionRef.current) return;
 
     const ctx = gsap.context(() => {
-      gsap.from('.editorial-col', {
-        y: 18,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.editorial-strip',
-          start: 'top 84%',
-          once: true,
-        },
-      });
-
       gsap.fromTo(
         '.route-beam-path',
         { strokeDashoffset: 360 },
@@ -91,116 +77,104 @@ export const ScrollytellingSection: React.FC = () => {
     <section
       ref={sectionRef}
       id="how-it-works"
-      className="mx-auto max-w-6xl px-4 py-20 sm:px-6"
+      className="mx-auto max-w-6xl px-4 py-16 sm:px-6"
     >
-      {/* Editorial Header */}
-      <div className="mb-12 flex flex-wrap items-end justify-between gap-6 border-b border-[#DDE3EC] pb-8">
-        <div className="max-w-2xl">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#526075]">
-            01 / Partial-overlap principle
-          </p>
-          <h2 className="mt-3 font-serif-display text-3xl font-medium leading-[1.12] text-[#162032] sm:text-4xl">
-            Same corridor, different destinations,{' '}
-            <MarkerHighlight>exact shared legs</MarkerHighlight>
-          </h2>
-          <p className="mt-3 max-w-[54ch] text-sm leading-relaxed text-[#526075] sm:text-base">
-            Destination-only apps miss travellers who diverge at Kayamkulam. Wayline
-            decomposes every trip into deterministic legs—never merging a flight and a
-            train into one fuzzy score.
-          </p>
-        </div>
-
-        <SplitHalves
-          topText="SHARED"
-          revealText="DIVERGING AT KYJ"
-          className="border-l-2 border-[#0D6E52] bg-white px-5"
-        />
+      <div className="mb-10 border-b border-[var(--color-border)] pb-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-text-muted)]">
+          01 / Partial-overlap principle
+        </p>
+        <h2 className="mt-2 font-serif-display text-3xl font-medium text-[var(--color-text)] sm:text-4xl">
+          Same corridor, different destinations, exact shared legs
+        </h2>
+        <p className="mt-3 max-w-[56ch] text-sm leading-relaxed text-[var(--color-text-muted)] sm:text-base">
+          Wayline decomposes every trip into deterministic legs—never merging a flight
+          and a train into one opaque score.
+        </p>
       </div>
 
-      {/* Scroll-Scrubbed SVG Corridor + Interactive 4-Rule Explorer */}
-      <div className="route-split-visual mb-14 grid items-start gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="border border-[#DDE3EC] bg-white p-6 sm:p-8">
-          <div className="mb-4 flex items-center justify-between border-b border-[#DDE3EC] pb-3 font-mono text-[11px] text-[#526075]">
-            <span>SCROLL-SCRUBBED CORRIDOR</span>
+      {/* Scroll-Scrubbed Corridor + Interactive 4-Rule Explorer */}
+      <div className="route-split-visual grid items-start gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="border border-[var(--color-border)] bg-white p-6">
+          <div className="mb-4 flex items-center justify-between border-b border-[var(--color-border)] pb-2.5 font-mono text-[11px] text-[var(--color-text-muted)]">
+            <span>CORRIDOR DIAGRAM</span>
             <span>HYD → COK → KYJ</span>
           </div>
           <svg
-            viewBox="0 0 640 220"
+            viewBox="0 0 640 210"
             className="w-full overflow-visible"
             role="img"
             aria-label="Diagram showing Traveller A and Traveller B sharing Hyderabad to Kochi by Flight and Kochi to Kayamkulam by Train before diverging"
           >
             <defs>
-              <linearGradient id="atlasGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#1D4ED8" />
-                <stop offset="50%" stopColor="#0D6E52" />
-                <stop offset="100%" stopColor="#0D6E52" />
+              <linearGradient id="primerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#0550AE" />
+                <stop offset="50%" stopColor="#1A7F37" />
+                <stop offset="100%" stopColor="#1A7F37" />
               </linearGradient>
             </defs>
 
             <path
-              d="M 40 110 L 240 110 L 430 110"
+              d="M 40 105 L 240 105 L 430 105"
               fill="none"
-              stroke="#DDE3EC"
+              stroke="#D0D7DE"
               strokeWidth="5"
               strokeLinecap="round"
             />
             <path
               className="route-beam-path"
-              d="M 40 110 L 240 110 L 430 110"
+              d="M 40 105 L 240 105 L 430 105"
               fill="none"
-              stroke="url(#atlasGrad)"
+              stroke="url(#primerGrad)"
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray="360"
             />
 
             <path
-              d="M 430 110 C 490 110, 510 55, 585 55"
+              d="M 430 105 C 490 105, 510 55, 585 55"
               fill="none"
-              stroke="#162032"
+              stroke="#1F2328"
               strokeWidth="2.5"
               strokeDasharray="6 6"
             />
             <path
-              d="M 430 110 C 490 110, 510 165, 585 165"
+              d="M 430 105 C 490 105, 510 155, 585 155"
               fill="none"
-              stroke="#D97706"
+              stroke="#9A6700"
               strokeWidth="2.5"
               strokeDasharray="6 6"
             />
 
-            <circle cx="40" cy="110" r="8" fill="#FFFFFF" stroke="#1D4ED8" strokeWidth="3" />
-            <text x="40" y="144" textAnchor="middle" fill="#162032" fontSize="12" fontFamily="Geist Mono">
+            <circle cx="40" cy="105" r="8" fill="#FFFFFF" stroke="#0550AE" strokeWidth="3" />
+            <text x="40" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
               HYD
             </text>
 
-            <circle cx="240" cy="110" r="9" fill="#FFFFFF" stroke="#0D6E52" strokeWidth="3" />
-            <text x="240" y="84" textAnchor="middle" fill="#526075" fontSize="11" fontFamily="Geist Mono">
+            <circle cx="240" cy="105" r="9" fill="#FFFFFF" stroke="#1A7F37" strokeWidth="3" />
+            <text x="240" y="78" textAnchor="middle" fill="#59636E" fontSize="11" fontFamily="Geist Mono">
               Transfer hub
             </text>
-            <text x="240" y="144" textAnchor="middle" fill="#162032" fontSize="12" fontFamily="Geist Mono">
+            <text x="240" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
               COK (Kochi)
             </text>
 
-            <circle cx="430" cy="110" r="8" fill="#FFFFFF" stroke="#0D6E52" strokeWidth="3" />
-            <text x="430" y="144" textAnchor="middle" fill="#162032" fontSize="12" fontFamily="Geist Mono">
+            <circle cx="430" cy="105" r="8" fill="#FFFFFF" stroke="#1A7F37" strokeWidth="3" />
+            <text x="430" y="138" textAnchor="middle" fill="#1F2328" fontSize="12" fontFamily="Geist Mono">
               KYJ (Split)
             </text>
 
-            <circle cx="585" cy="55" r="6" fill="#162032" />
-            <text x="585" y="36" textAnchor="middle" fill="#162032" fontSize="11" fontFamily="Geist Mono">
+            <circle cx="585" cy="55" r="6" fill="#1F2328" />
+            <text x="585" y="36" textAnchor="middle" fill="#1F2328" fontSize="11" fontFamily="Geist Mono">
               Amritapuri (A)
             </text>
 
-            <circle cx="585" cy="165" r="6" fill="#D97706" />
-            <text x="585" y="190" textAnchor="middle" fill="#B45309" fontSize="11" fontFamily="Geist Mono">
+            <circle cx="585" cy="155" r="6" fill="#9A6700" />
+            <text x="585" y="180" textAnchor="middle" fill="#9A6700" fontSize="11" fontFamily="Geist Mono">
               Oachira (B)
             </text>
           </svg>
 
-          {/* Leg Chips highlighted by selected rule */}
-          <div className="mt-5 grid gap-2 border-t border-[#DDE3EC] pt-4 sm:grid-cols-3 font-mono text-[11px]">
+          <div className="mt-4 grid gap-2 border-t border-[var(--color-border)] pt-4 sm:grid-cols-3 font-mono text-[11px]">
             {[
               { idx: 0, label: 'Leg 1 · HYD → COK', sub: 'Flight 6E-642' },
               { idx: 1, label: 'Leg 2 · COK → KYJ', sub: 'Train 16305-ERS' },
@@ -210,10 +184,10 @@ export const ScrollytellingSection: React.FC = () => {
               return (
                 <div
                   key={chip.idx}
-                  className={`rounded-lg border px-3 py-2 transition-colors ${
+                  className={`border px-3 py-2 transition-colors ${
                     active
-                      ? 'border-[#0D6E52] bg-[#0D6E52]/[0.07] text-[#162032]'
-                      : 'border-[#DDE3EC] bg-[#F4F6F9] text-[#526075]'
+                      ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/[0.06] text-[var(--color-text)]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
                   }`}
                 >
                   <div className="font-semibold">{chip.label}</div>
@@ -224,12 +198,11 @@ export const ScrollytellingSection: React.FC = () => {
           </div>
         </div>
 
-        {/* Interactive 4-Rule Breakdown Explorer */}
         <div className="space-y-3">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-[#526075]">
-            Click a rule to inspect legs (100-pt deterministic engine)
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--color-text-muted)]">
+            Inspect scoring rules (100-pt deterministic engine)
           </div>
-          <div className="divide-y divide-[#DDE3EC] border border-[#DDE3EC] bg-white">
+          <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
             {RULES_DATA.map((r) => {
               const selected = r.id === activeRule;
               return (
@@ -238,13 +211,15 @@ export const ScrollytellingSection: React.FC = () => {
                   type="button"
                   onClick={() => setActiveRule(r.id)}
                   className={`flex w-full items-center justify-between px-4 py-3 text-left transition-colors ${
-                    selected ? 'bg-[#162032] text-white' : 'hover:bg-[#F4F6F9]'
+                    selected
+                      ? 'bg-[var(--color-text)] text-white'
+                      : 'hover:bg-[var(--color-surface)]'
                   }`}
                 >
                   <span className="text-sm font-medium">{r.label}</span>
                   <span
                     className={`font-mono text-xs ${
-                      selected ? 'text-emerald-300' : 'text-[#0D6E52]'
+                      selected ? 'text-white' : 'text-[var(--color-accent)]'
                     }`}
                   >
                     {r.pts}
@@ -254,50 +229,14 @@ export const ScrollytellingSection: React.FC = () => {
             })}
           </div>
 
-          <div className="border-l-2 border-[#0D6E52] bg-white py-3 pl-4 pr-4">
-            <div className="font-mono text-[11px] uppercase tracking-wider text-[#0D6E52]">
+          <div className="border-l-4 border-[var(--color-accent)] border-y border-r border-y-[var(--color-border)] border-r-[var(--color-border)] bg-white p-4">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--color-accent)]">
               {currentRule.label} · {currentRule.pts}
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-[#526075]">
+            <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
               {currentRule.summary}
             </p>
           </div>
-        </div>
-      </div>
-
-      {/* Editorial 3-Column Strip */}
-      <div className="editorial-strip grid border-y border-[#DDE3EC] md:grid-cols-3 md:divide-x md:divide-[#DDE3EC]">
-        <div className="editorial-col py-6 md:pr-8">
-          <span className="font-mono text-[11px] text-[#526075]">01 · Mode separation</span>
-          <h3 className="mt-2 font-display text-base font-semibold text-[#162032]">
-            Multi-modal leg registry
-          </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#526075]">
-            Flights, trains, buses, and shared autos stay separated by mode. You only
-            match on legs that overlap in the same direction.
-          </p>
-        </div>
-
-        <div className="editorial-col border-t border-[#DDE3EC] py-6 md:border-t-0 md:px-8">
-          <span className="font-mono text-[11px] text-[#526075]">02 · Layover context</span>
-          <h3 className="mt-2 font-display text-base font-semibold text-[#162032]">
-            45-minute transfer radar
-          </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#526075]">
-            Waiting at Ernakulam Junction? Filter community tips by station, category,
-            and how many minutes you actually have before departure.
-          </p>
-        </div>
-
-        <div className="editorial-col border-t border-[#DDE3EC] py-6 md:border-t-0 md:pl-8">
-          <span className="font-mono text-[11px] text-[#526075]">03 · Consent first</span>
-          <h3 className="mt-2 font-display text-base font-semibold text-[#162032]">
-            Mutual consent &amp; privacy
-          </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#526075]">
-            No public GPS tracking and no exposed phone numbers. A match is only an
-            introduction until both travellers accept.
-          </p>
         </div>
       </div>
     </section>

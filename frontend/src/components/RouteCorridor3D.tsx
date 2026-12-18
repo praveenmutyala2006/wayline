@@ -45,7 +45,7 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
     if (!container) return;
 
     const width = container.clientWidth || 440;
-    const height = 290;
+    const height = 270;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let renderer: THREE.WebGLRenderer | null = null;
@@ -68,7 +68,7 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
     const group = new THREE.Group();
     scene.add(group);
 
-    const grid = new THREE.GridHelper(10, 14, 0x334155, 0x1e293b);
+    const grid = new THREE.GridHelper(10, 14, 0xd0d7de, 0xeaeef2);
     grid.position.y = -0.6;
     group.add(grid);
 
@@ -89,30 +89,30 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
       return new THREE.Mesh(geo, mat);
     };
 
-    // Sky-slate flight arc HYD -> COK
+    // Primer Cobalt flight arc HYD -> COK
     const flightTube = makeTube(
       [pHYD, new THREE.Vector3(-1.8, 1.45, 0.1), pCOK],
-      0x60a5fa,
+      0x0550ae,
       0.052
     );
-    // Signal Emerald rail spine COK -> KYJ
+    // Semantic Green rail spine COK -> KYJ
     const trainTube = makeTube(
       [pCOK, new THREE.Vector3(0.5, 0.08, -0.05), pKYJ],
-      0x10b981,
+      0x1a7f37,
       0.058
     );
-    // Split branches KYJ -> Amritapuri (white) & KYJ -> Oachira (amber)
-    const splitAmr = makeTube([pKYJ, pAMR], 0xe2e8f0, 0.038);
-    const splitOcr = makeTube([pKYJ, pOCR], 0xf59e0b, 0.038);
+    // Split branches KYJ -> Amritapuri (ink) & KYJ -> Oachira (amber)
+    const splitAmr = makeTube([pKYJ, pAMR], 0x1f2328, 0.038);
+    const splitOcr = makeTube([pKYJ, pOCR], 0x9a6700, 0.038);
 
     group.add(flightTube, trainTube, splitAmr, splitOcr);
 
     const nodePositions = [
-      { pos: pHYD, color: 0x60a5fa },
-      { pos: pCOK, color: 0x10b981 },
-      { pos: pKYJ, color: 0x10b981 },
-      { pos: pAMR, color: 0xe2e8f0 },
-      { pos: pOCR, color: 0xf59e0b },
+      { pos: pHYD, color: 0x0550ae },
+      { pos: pCOK, color: 0x1a7f37 },
+      { pos: pKYJ, color: 0x1a7f37 },
+      { pos: pAMR, color: 0x1f2328 },
+      { pos: pOCR, color: 0x9a6700 },
     ];
     nodePositions.forEach(({ pos, color }) => {
       const geo = new THREE.SphereGeometry(0.11, 16, 16);
@@ -123,7 +123,7 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
     });
 
     const pulseGeo = new THREE.SphereGeometry(0.095, 12, 12);
-    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0x1f2328 });
     const pulse = new THREE.Mesh(pulseGeo, pulseMat);
     group.add(pulse);
 
@@ -180,21 +180,21 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
   const meta = SEGMENT_META[focus];
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-[#0F172A] p-4 shadow-xl">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="border border-[var(--color-border)] bg-white p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2.5">
         <ScrambleDecode
           text={meta.code}
           triggerKey={focus}
-          className="font-mono text-xs font-semibold text-emerald-400"
+          className="font-mono text-xs font-semibold text-[var(--color-accent)]"
         />
-        <span className="font-mono text-[11px] text-slate-400">
-          3D Corridor Elevation
+        <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
+          Corridor Elevation (3D)
         </span>
       </div>
 
       <div
         ref={mountRef}
-        className="h-[290px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#0B1120]"
+        className="h-[270px] w-full overflow-hidden border border-[var(--color-border)] bg-[var(--color-surface)]"
         aria-label="3D multi-modal elevation map showing Hyderabad to Kochi flight arc, Kochi to Kayamkulam rail spine, and diverging branches to Amritapuri and Oachira"
       />
 
@@ -204,10 +204,10 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
             key={key}
             type="button"
             onClick={() => setFocus(key)}
-            className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium ${
+            className={`rounded px-2.5 py-1 font-mono text-[11px] font-medium ${
               focus === key
-                ? 'bg-emerald-500 text-slate-950 font-semibold'
-                : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                ? 'bg-[var(--color-text)] text-white'
+                : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
             }`}
           >
             {key === 'all'
@@ -221,29 +221,22 @@ export const RouteCorridor3D: React.FC<RouteCorridor3DProps> = ({ paused }) => {
         ))}
       </div>
 
-      <p className="mt-2.5 text-xs text-slate-300">
-        <strong className="font-semibold text-white">{meta.label}:</strong>{' '}
+      <p className="mt-2.5 text-xs text-[var(--color-text-muted)]">
+        <strong className="font-semibold text-[var(--color-text)]">{meta.label}:</strong>{' '}
         {meta.detail}
       </p>
 
-      {/* Best Match Preview Footer */}
-      <div className="mt-3.5 flex items-center justify-between gap-4 border-t border-white/10 pt-3.5">
+      <div className="mt-3 flex items-center justify-between gap-4 border-t border-[var(--color-border)] pt-3">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-success)]">
             Best match preview
           </p>
-          <p className="mt-0.5 truncate font-display text-base font-semibold text-white">
-            Ananya Nair
-          </p>
-          <p className="text-xs text-slate-400">
-            2 of 3 legs shared · 265m overlap
+          <p className="mt-0.5 truncate text-sm font-semibold text-[var(--color-text)]">
+            Ananya Nair · 2 of 3 legs shared · 265m overlap
           </p>
         </div>
-        <div className="flex items-baseline gap-1 font-mono">
-          <span className="text-4xl font-semibold leading-none tracking-tight text-emerald-400">
-            85
-          </span>
-          <span className="text-xs text-slate-400">%</span>
+        <div className="font-mono text-2xl font-semibold text-[var(--color-success)]">
+          85%
         </div>
       </div>
     </div>

@@ -1,30 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import {
-  Bus,
-  Car,
-  Clock,
-  Compass,
-  Lock,
-  Plane,
-  Plus,
-  Send,
-  ShieldAlert,
-  Train,
-  Trash2,
-} from 'lucide-react';
-import { MagnetButton, SpotlightCard } from '../components/ReactBits';
+  CompanionComparisonTable,
+  ContextualTransferPanel,
+  JourneyTimeline,
+} from '../components/WaylineViews';
 import { DEFAULT_LEGS, useWayline } from '../context/WaylineContext';
 import { waylineApi, type TransferInsight } from '../services/api';
 import type { JourneyLeg, MatchResult, TransportMode } from '../types/wayline';
-
-const MODE_ICONS: Record<TransportMode, React.ReactNode> = {
-  flight: <Plane className="h-4 w-4 text-[#1D4ED8]" strokeWidth={1.5} />,
-  train: <Train className="h-4 w-4 text-[#0D6E52]" strokeWidth={1.5} />,
-  bus: <Bus className="h-4 w-4 text-[#D97706]" strokeWidth={1.5} />,
-  auto: <Compass className="h-4 w-4 text-[#162032]" strokeWidth={1.5} />,
-  cab: <Car className="h-4 w-4 text-[#526075]" strokeWidth={1.5} />,
-};
 
 export const PlannerPage: React.FC = () => {
   const {
@@ -121,9 +105,7 @@ export const PlannerPage: React.FC = () => {
         `${editingJourneyId ? 'Updated' : 'Saved'} journey & found ${found.length} partial-overlap ${found.length === 1 ? 'match' : 'matches'} for ${origin} → ${destination}.`
       );
     } catch {
-      setStatusMessage(
-        'Backend API not reachable on :8002. Start uvicorn to run live matching.'
-      );
+      setStatusMessage('Backend API not reachable on :8002.');
     } finally {
       setLoading(false);
     }
@@ -153,6 +135,7 @@ export const PlannerPage: React.FC = () => {
       await waylineApi.cancelJourney(activeJourney.journeyId);
       setActiveJourney(null);
       setMatches([]);
+      setTransferInsights([]);
       await refreshJourneys();
       setStatusMessage('Journey cancelled and excluded from matching.');
     } catch {
@@ -185,45 +168,37 @@ export const PlannerPage: React.FC = () => {
   if (!user) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
-        <SpotlightCard className="p-8 text-center">
-          <Lock className="mx-auto h-8 w-8 text-[#526075]" strokeWidth={1.5} />
-          <h1 className="mt-3 font-display text-2xl font-semibold text-[#162032]">
+        <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+          <Lock className="mx-auto h-7 w-7 text-[var(--color-text-muted)]" strokeWidth={1.5} />
+          <h1 className="mt-3 font-serif-display text-2xl font-medium text-[var(--color-text)]">
             Sign in to plan journeys &amp; see matches
           </h1>
-          <p className="mt-2 text-sm text-[#526075]">
+          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
             Your itineraries and personal contact details are protected behind
             authenticated sessions.
           </p>
           <Link
             to="/auth"
-            className="mt-5 inline-block rounded-lg bg-[#0D6E52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0b5c45]"
+            className="mt-5 inline-block rounded bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-accent-hover)]"
           >
             Sign in or create account
           </Link>
-        </SpotlightCard>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#DDE3EC] pb-6">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-border)] pb-5">
         <div>
-          <p className="font-mono text-xs text-[#526075]">Journey Planner</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold text-[#162032]">
-            Build your multi-leg itinerary
+          <p className="font-mono text-xs text-[var(--color-text-muted)]">Journey Planner</p>
+          <h1 className="mt-1 font-serif-display text-3xl font-medium text-[var(--color-text)]">
+            Multi-leg itinerary &amp; overlap comparison
           </h1>
-          <p className="mt-2 text-sm text-[#526075]">
-            Enter each flight, train, bus, or auto leg separately to discover exact partial
-            overlaps with other travellers.
-          </p>
         </div>
-
-        <div className="rounded-lg border border-[#DDE3EC] bg-white px-3.5 py-2 text-right">
-          <div className="font-mono text-[11px] text-[#526075]">Signed in as</div>
-          <div className="text-xs font-semibold text-[#162032]">
-            {user.displayName} ({user.travellerTag})
-          </div>
+        <div className="font-mono text-xs text-[var(--color-text-muted)]">
+          Signed in: <strong className="text-[var(--color-text)]">{user.displayName}</strong> ({user.travellerTag})
         </div>
       </div>
 
@@ -231,270 +206,187 @@ export const PlannerPage: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="mb-6 rounded-xl border border-[#0D6E52]/30 bg-[#0D6E52]/10 px-4 py-3 text-sm font-medium text-[#0D6E52]"
+          className="mb-6 border-l-4 border-[var(--color-success)] bg-[var(--color-success-bg)]/60 px-4 py-2.5 text-sm font-medium text-[var(--color-text)]"
         >
           {statusMessage}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        <SpotlightCard className="p-6">
-          <form onSubmit={handleFindMatches} className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold text-[#162032]">
-                1. Itinerary legs
+      <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+        {/* Left: Itinerary Form + Live Journey Timeline */}
+        <div className="space-y-6">
+          <form
+            onSubmit={handleFindMatches}
+            className="border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+              <h2 className="text-sm font-semibold text-[var(--color-text)]">
+                1. Edit itinerary legs
               </h2>
               <button
                 type="button"
                 onClick={() => setLegs(DEFAULT_LEGS)}
-                className="rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-1.5 font-mono text-xs text-[#526075] hover:text-[#162032]"
+                className="font-mono text-xs text-[var(--color-accent)] hover:underline"
               >
-                Reset HYD → COK → KYJ → Amritapuri
+                Reset preset
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-2">
-                <span className="block text-[11px] text-[#526075]">Traveller</span>
-                <span className="text-sm font-medium text-[#162032]">
-                  {user.displayName} · {user.travellerTag}
-                </span>
-              </div>
-              <div>
-                <label htmlFor="wl-date" className="mb-1 block text-xs font-medium text-[#526075]">
-                  Travel date
-                </label>
-                <input
-                  id="wl-date"
-                  type="date"
-                  required
-                  value={travelDate}
-                  onChange={(e) => setTravelDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm text-[#162032]"
-                />
-              </div>
+            <div>
+              <label htmlFor="wl-date" className="mb-1 block text-xs font-medium text-[var(--color-text-muted)]">
+                Travel date
+              </label>
+              <input
+                id="wl-date"
+                type="date"
+                required
+                value={travelDate}
+                onChange={(e) => setTravelDate(e.target.value)}
+                className="w-full rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-sm text-[var(--color-text)]"
+              />
             </div>
 
-            <div className="space-y-3">
+            <div className="divide-y divide-[var(--color-border)] border border-[var(--color-border)] bg-white">
               {legs.map((leg, idx) => (
-                <div
-                  key={leg.legId}
-                  className="rounded-xl border border-[#DDE3EC] bg-[#F4F6F9] p-3.5"
-                >
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="flex items-center gap-2 font-mono text-xs font-semibold text-[#162032]">
-                      {MODE_ICONS[leg.mode]}
-                      Leg {idx + 1}
-                    </span>
+                <div key={leg.legId} className="p-3 space-y-2">
+                  <div className="flex items-center justify-between font-mono text-xs text-[var(--color-text-muted)]">
+                    <span className="font-semibold text-[var(--color-text)]">LEG {idx + 1}</span>
                     {legs.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeLeg(idx)}
                         aria-label={`Remove leg ${idx + 1}`}
-                        className="text-[#526075] hover:text-rose-600"
+                        className="hover:text-[var(--color-danger)]"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
                   </div>
-
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    <div>
-                      <label htmlFor={`mode-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                        Mode
-                      </label>
-                      <select
-                        id={`mode-${leg.legId}`}
-                        value={leg.mode}
-                        onChange={(e) => updateLeg(idx, 'mode', e.target.value as TransportMode)}
-                        className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#162032]"
-                      >
-                        <option value="flight">Flight</option>
-                        <option value="train">Train</option>
-                        <option value="bus">Bus</option>
-                        <option value="auto">Auto</option>
-                        <option value="cab">Cab</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor={`from-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                        From
-                      </label>
-                      <input
-                        id={`from-${leg.legId}`}
-                        type="text"
-                        required
-                        value={leg.from}
-                        onChange={(e) => updateLeg(idx, 'from', e.target.value)}
-                        className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#162032]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`to-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                        To
-                      </label>
-                      <input
-                        id={`to-${leg.legId}`}
-                        type="text"
-                        required
-                        value={leg.to}
-                        onChange={(e) => updateLeg(idx, 'to', e.target.value)}
-                        className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#162032]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`svc-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                        Service ID
-                      </label>
-                      <input
-                        id={`svc-${leg.legId}`}
-                        type="text"
-                        placeholder="e.g. 6E-642"
-                        value={leg.serviceId || ''}
-                        onChange={(e) => updateLeg(idx, 'serviceId', e.target.value)}
-                        className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 font-mono text-xs text-[#162032]"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 sm:col-span-2">
-                      <div>
-                        <label htmlFor={`dep-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                          Dep
-                        </label>
-                        <input
-                          id={`dep-${leg.legId}`}
-                          type="time"
-                          required
-                          value={leg.departureTime}
-                          onChange={(e) => updateLeg(idx, 'departureTime', e.target.value)}
-                          className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2 py-1.5 font-mono text-xs text-[#162032]"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor={`arr-${leg.legId}`} className="mb-1 block text-[11px] text-[#526075]">
-                          Arr
-                        </label>
-                        <input
-                          id={`arr-${leg.legId}`}
-                          type="time"
-                          required
-                          value={leg.arrivalTime}
-                          onChange={(e) => updateLeg(idx, 'arrivalTime', e.target.value)}
-                          className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2 py-1.5 font-mono text-xs text-[#162032]"
-                        />
-                      </div>
-                    </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <select
+                      aria-label={`Leg ${idx + 1} mode`}
+                      value={leg.mode}
+                      onChange={(e) => updateLeg(idx, 'mode', e.target.value as TransportMode)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2 py-1.5 text-xs"
+                    >
+                      <option value="flight">Flight</option>
+                      <option value="train">Train</option>
+                      <option value="bus">Bus</option>
+                      <option value="auto">Auto</option>
+                      <option value="cab">Cab</option>
+                    </select>
+                    <input
+                      aria-label={`Leg ${idx + 1} origin`}
+                      type="text"
+                      required
+                      value={leg.from}
+                      onChange={(e) => updateLeg(idx, 'from', e.target.value)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      aria-label={`Leg ${idx + 1} destination`}
+                      type="text"
+                      required
+                      value={leg.to}
+                      onChange={(e) => updateLeg(idx, 'to', e.target.value)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      aria-label={`Leg ${idx + 1} service ID`}
+                      type="text"
+                      placeholder="Service ID"
+                      value={leg.serviceId || ''}
+                      onChange={(e) => updateLeg(idx, 'serviceId', e.target.value)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2.5 py-1.5 font-mono text-xs"
+                    />
+                    <input
+                      aria-label={`Leg ${idx + 1} departure`}
+                      type="time"
+                      required
+                      value={leg.departureTime}
+                      onChange={(e) => updateLeg(idx, 'departureTime', e.target.value)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2 py-1.5 font-mono text-xs"
+                    />
+                    <input
+                      aria-label={`Leg ${idx + 1} arrival`}
+                      type="time"
+                      required
+                      value={leg.arrivalTime}
+                      onChange={(e) => updateLeg(idx, 'arrivalTime', e.target.value)}
+                      className="rounded border border-[var(--color-border)] bg-white px-2 py-1.5 font-mono text-xs"
+                    />
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-xl border border-[#DDE3EC] bg-[#F4F6F9] px-3.5 py-2.5 text-xs text-[#526075]">
+            <div className="flex items-start gap-2 text-xs text-[var(--color-text-muted)]">
               <input
                 id="wl-age-gate"
                 type="checkbox"
                 required
                 checked={ageConfirmed}
                 onChange={(e) => setAgeConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded accent-[#0D6E52]"
+                className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
               />
-              <label htmlFor="wl-age-gate" className="leading-relaxed">
-                I confirm I am <strong className="text-[#162032]">18+ years old</strong>{' '}
-                (adult-only prototype). Wayline facilitates introductions only and does
-                not expose phone numbers or live GPS.
+              <label htmlFor="wl-age-gate">
+                I confirm I am <strong className="text-[var(--color-text)]">18+</strong> (adult-only prototype).
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={addLeg}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-medium text-[#162032] hover:border-[#162032]"
+                className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--color-text)] hover:border-[var(--color-border-strong)]"
               >
-                <Plus className="h-4 w-4" />
-                Add travel leg
+                <Plus className="h-3.5 w-3.5" />
+                Add leg
               </button>
-
-              <MagnetButton
+              <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0D6E52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0b5c45] disabled:opacity-60"
+                className="rounded bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
               >
                 {loading
                   ? 'Matching...'
                   : editingJourneyId
                   ? 'Update & re-match'
                   : 'Find partial-route matches'}
-              </MagnetButton>
+              </button>
             </div>
           </form>
-        </SpotlightCard>
 
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-[#162032]">
-              2. Explainable overlap matches ({visibleMatches.length})
+          {/* Specialized Timeline Representation */}
+          <div className="border border-[var(--color-border)] bg-white p-5">
+            <h2 className="mb-4 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+              Journey timeline preview
             </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                role="group"
-                aria-label="Departure delay simulation"
-                className="inline-flex rounded-lg border border-[#DDE3EC] bg-white p-0.5 font-mono text-[11px]"
-              >
-                {[0, 15, 30].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => handleDelayChange(d)}
-                    className={`rounded-md px-2.5 py-1 font-medium ${
-                      delayMinutes === d
-                        ? 'bg-[#162032] text-white'
-                        : 'text-[#526075] hover:text-[#162032]'
-                    }`}
-                  >
-                    {d === 0 ? 'On time' : `+${d}m delay`}
-                  </button>
-                ))}
-              </div>
-              {activeJourney && (
-                <button
-                  type="button"
-                  onClick={handleCancelActiveJourney}
-                  className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 font-mono text-xs font-medium text-rose-700 hover:bg-rose-100"
-                >
-                  Cancel active journey
-                </button>
-              )}
-            </div>
+            <JourneyTimeline legs={legs} />
           </div>
 
           {savedJourneys.length > 0 && (
-            <div className="rounded-xl border border-[#DDE3EC] bg-white p-4">
-              <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-[#526075]">
+            <div className="border border-[var(--color-border)] bg-white p-4">
+              <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-[var(--color-text-muted)]">
                 Saved journeys ({savedJourneys.length})
               </p>
-              <div className="space-y-2">
-                {savedJourneys.slice(0, 3).map((j) => (
-                  <div
-                    key={j.journeyId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-3 py-2 text-xs"
-                  >
-                    <span className="font-medium text-[#162032]">
-                      {j.origin} → {j.destination} · {j.travelDate}{' '}
-                      <span className="font-mono text-[11px] text-[#526075]">
-                        ({j.status})
-                      </span>
+              <div className="divide-y divide-[var(--color-border)]">
+                {savedJourneys.slice(0, 4).map((j) => (
+                  <div key={j.journeyId} className="flex items-center justify-between py-2 text-xs">
+                    <span className="font-medium text-[var(--color-text)]">
+                      {j.origin} → {j.destination} · {j.travelDate} ({j.status})
                     </span>
                     {j.status === 'active' && (
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 font-mono text-[11px]">
                         <button
                           type="button"
                           onClick={() => {
                             setEditingJourneyId(j.journeyId);
                             setTravelDate(j.travelDate);
                             setLegs(j.legs);
-                            setStatusMessage(`Editing ${j.origin} → ${j.destination}. Update legs and click "Update & re-match".`);
+                            setStatusMessage(`Editing ${j.origin} → ${j.destination}.`);
                           }}
-                          className="font-mono text-[11px] font-medium text-[#526075] hover:text-[#162032] hover:underline"
+                          className="text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                         >
                           Edit
                         </button>
@@ -509,7 +401,7 @@ export const PlannerPage: React.FC = () => {
                             setMatches(m);
                             setTransferInsights(insights);
                           }}
-                          className="font-mono text-[11px] font-semibold text-[#0D6E52] hover:underline"
+                          className="font-semibold text-[var(--color-accent)] hover:underline"
                         >
                           Load matches
                         </button>
@@ -520,166 +412,81 @@ export const PlannerPage: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+
+        {/* Right: Structured Comparison Tables & Contextual Transfer Panels */}
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+            <h2 className="text-base font-semibold text-[var(--color-text)]">
+              2. Companion comparisons ({visibleMatches.length})
+            </h2>
+            <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="Departure delay simulation"
+                className="inline-flex border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5 font-mono text-[11px]"
+              >
+                {[0, 15, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleDelayChange(d)}
+                    className={`px-2.5 py-1 font-medium ${
+                      delayMinutes === d
+                        ? 'bg-[var(--color-text)] text-white'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    }`}
+                  >
+                    {d === 0 ? 'On time' : `+${d}m delay`}
+                  </button>
+                ))}
+              </div>
+              {activeJourney && (
+                <button
+                  type="button"
+                  onClick={handleCancelActiveJourney}
+                  className="border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--color-danger)]"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
 
           {visibleMatches.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-white/80 p-8 text-center text-sm text-[#526075]">
-              Submit your multi-leg itinerary on the left to run the deterministic
-              matching engine against seeded travellers.
+            <div className="border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-sm text-[var(--color-text-muted)]">
+              Submit your itinerary on the left to compare legs against other travellers.
             </div>
           ) : (
-            visibleMatches.map((match) => (
-              <SpotlightCard key={match.matchId} className="p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="font-display text-base font-semibold text-[#162032]">
-                        {match.otherTravellerName}
-                      </h3>
-                      <span className="rounded-md bg-[#F4F6F9] px-2 py-0.5 text-xs text-[#526075]">
-                        {match.otherTravellerTag}
-                      </span>
-                    </div>
-                    <p className="mt-1 font-mono text-xs text-[#526075]">
-                      Full route: {match.otherOrigin} → {match.otherDestination}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    {typeof match.matchScore === 'number' && (
-                      <div className="text-right font-mono">
-                        <div className="text-2xl font-semibold leading-none text-[#0D6E52]">
-                          {match.matchScore}%
-                        </div>
-                        <div className="text-[10px] text-[#526075]">
-                          {match.rulesHash || 'wl-1.0.0'}
-                        </div>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleSendConnection(match)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#162032] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#23324d]"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Connect
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        blockUser(match.otherUserId, match.otherTravellerName)
-                      }
-                      title="Block & report user"
-                      aria-label={`Block and report ${match.otherTravellerName}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDE3EC] bg-[#F4F6F9] px-2.5 py-2 text-xs text-[#526075] hover:border-rose-400 hover:text-rose-600"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2.5">
-                  {match.ruleBreakdown && match.ruleBreakdown.length > 0 && (
-                    <div className="grid gap-2 rounded-xl border border-[#DDE3EC] bg-[#F8FAFC] p-3 sm:grid-cols-2">
-                      {match.ruleBreakdown.map((rule) => {
-                        const pct = Math.min(100, Math.round((rule.score / rule.maxScore) * 100));
-                        return (
-                          <div key={rule.key} className="space-y-1">
-                            <div className="flex items-center justify-between font-mono text-[11px]">
-                              <span className="font-medium text-[#162032]">{rule.label}</span>
-                              <span className="text-[#526075]">
-                                {rule.score}/{rule.maxScore}
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DDE3EC]">
-                              <div
-                                className={`h-full origin-left rounded-full transition-transform duration-300 ease-out ${
-                                  rule.key === 'transfer' ? 'bg-[#D97706]' : 'bg-[#0D6E52]'
-                                }`}
-                                style={{ transform: `scaleX(${pct / 100})` }}
-                              />
-                            </div>
-                            <p className="text-[11px] text-[#526075]">{rule.detail}</p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {match.sharedSegments.map((seg, i) => (
-                    <div
-                      key={`${match.matchId}-seg-${i}`}
-                      className="rounded-xl border border-[#0D6E52]/25 bg-[#0D6E52]/[0.05] p-3.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 text-sm font-semibold text-[#162032]">
-                          {MODE_ICONS[seg.mode]}
-                          {seg.from} → {seg.to}
-                        </span>
-                        <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#0D6E52]">
-                          {seg.overlapStart}–{seg.overlapEnd} ({seg.estimatedMinutes}m)
-                        </span>
-                      </div>
-                      <ul className="mt-2 space-y-1 text-xs text-[#526075]">
-                        {seg.reasons.map((r, rIdx) => (
-                          <li key={rIdx} className="flex items-start gap-2">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0D6E52]" />
-                            <span>{r}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </SpotlightCard>
-            ))
+            <div className="space-y-4">
+              {visibleMatches.map((match) => (
+                <CompanionComparisonTable
+                  key={match.matchId}
+                  userOrigin={legs[0]?.from || 'Hyderabad'}
+                  userDestination={legs[legs.length - 1]?.to || 'Amritapuri'}
+                  match={match}
+                  onConnect={handleSendConnection}
+                  onBlock={blockUser}
+                />
+              ))}
+            </div>
           )}
 
           {transferInsights.length > 0 && (
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold text-[#162032]">
-                  3. Your transfer layover insights
+                <h3 className="text-base font-semibold text-[var(--color-text)]">
+                  3. Contextual transfer panels
                 </h3>
                 <Link
                   to="/hubs"
-                  className="font-mono text-xs font-medium text-[#0D6E52] hover:underline"
+                  className="font-mono text-xs font-medium text-[var(--color-accent)] hover:underline"
                 >
-                  Open full hub radar →
+                  Open full hub directory →
                 </Link>
               </div>
               {transferInsights.map((ins, idx) => (
-                <div
-                  key={`${ins.locationId}-${idx}`}
-                  className="rounded-xl border border-[#D97706]/30 bg-amber-50/60 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 font-display text-sm font-semibold text-[#162032]">
-                      <Clock className="h-4 w-4 text-[#D97706]" />
-                      {ins.locationName} · {ins.layoverMinutes}m layover
-                    </span>
-                    <span className="font-mono text-[11px] text-[#526075]">
-                      {ins.arrivingMode} ({ins.arrivalTime}) → {ins.departingMode} ({ins.departureTime})
-                    </span>
-                  </div>
-                  {ins.recommendedTips.length > 0 ? (
-                    <ul className="mt-2.5 space-y-1.5 text-xs text-[#526075]">
-                      {ins.recommendedTips.map((t) => (
-                        <li key={t.tipId} className="flex items-baseline justify-between gap-2">
-                          <span>
-                            <strong className="text-[#162032]">{t.title}</strong> ({t.category})
-                          </span>
-                          <span className="shrink-0 font-mono text-[11px] text-[#B45309]">
-                            ~{t.estimatedMinutesNeeded}m
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-2 text-xs text-[#526075]">
-                      Tight {ins.layoverMinutes}m transfer — head directly to your next platform.
-                    </p>
-                  )}
-                </div>
+                <ContextualTransferPanel key={`${ins.locationId}-${idx}`} insight={ins} />
               ))}
             </div>
           )}
