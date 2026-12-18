@@ -149,8 +149,8 @@ function AppShell({
 export function App() {
   const [scenePaused, setScenePaused] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    if (typeof window === 'undefined') return 'dark';
-    return (localStorage.getItem('wayline_theme') as 'dark' | 'light') || 'dark';
+    if (typeof window === 'undefined') return 'light';
+    return (localStorage.getItem('wayline_theme') as 'dark' | 'light') || 'light';
   });
 
   useEffect(() => {
