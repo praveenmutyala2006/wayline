@@ -42,7 +42,14 @@ def get_store():
     return _sqlite_store
 
 
-_sqlite_store = SQLiteStore()
+from pathlib import Path
+
+_default_db = (
+    Path("/tmp/wayline.db")
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+    else None
+)
+_sqlite_store = SQLiteStore(_default_db) if _default_db else SQLiteStore()
 
 
 def require_user(
