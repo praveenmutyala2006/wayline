@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { LogIn, LogOut, Pause, Play } from 'lucide-react';
+import { LogIn, LogOut, Moon, Pause, Play, Sun } from 'lucide-react';
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger, prefersReduced } from './lib/gsap';
 import { WaylineProvider, useWayline } from './context/WaylineContext';
@@ -15,10 +15,14 @@ function AppShell({
   children,
   scenePaused,
   setScenePaused,
+  theme,
+  toggleTheme,
 }: {
   children: ReactNode;
   scenePaused: boolean;
   setScenePaused: (v: boolean) => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
 }) {
   const { pathname } = useLocation();
   const { savedJourneys, connections, user, logout } = useWayline();
@@ -99,11 +103,21 @@ function AppShell({
             ) : (
               <Link
                 to="/auth"
-                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[#080b10] hover:brightness-105"
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-on-accent)] hover:brightness-105"
               >
                 <LogIn className="size-3.5" /> Sign in
               </Link>
             )}
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+              title={theme === 'dark' ? 'Switch to Primer Daylight (Light)' : 'Switch to Midnight Signal (Dark)'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            </button>
 
             <button
               type="button"
@@ -134,11 +148,27 @@ function AppShell({
 
 export function App() {
   const [scenePaused, setScenePaused] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    return (localStorage.getItem('wayline_theme') as 'dark' | 'light') || 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('wayline_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   return (
     <BrowserRouter>
       <WaylineProvider>
-        <AppShell scenePaused={scenePaused} setScenePaused={setScenePaused}>
+        <AppShell
+          scenePaused={scenePaused}
+          setScenePaused={setScenePaused}
+          theme={theme}
+          toggleTheme={toggleTheme}
+        >
           <Routes>
             <Route path="/" element={<LandingPage scenePaused={scenePaused} />} />
             <Route path="/auth" element={<AuthPage />} />

@@ -75,7 +75,7 @@ export function AuthPage() {
             onClick={() => setMode('login')}
             className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
               mode === 'login'
-                ? 'bg-[var(--color-accent)] text-[#080b10]'
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                 : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
             }`}
           >
@@ -86,7 +86,7 @@ export function AuthPage() {
             onClick={() => setMode('signup')}
             className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
               mode === 'signup'
-                ? 'bg-[var(--color-accent)] text-[#080b10]'
+                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                 : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
             }`}
           >
@@ -220,7 +220,7 @@ export function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-[10px] bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-[#080b10] hover:brightness-105 disabled:opacity-50"
+            className="w-full rounded-[10px] bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105 disabled:opacity-50"
           >
             {loading ? 'Please wait...' : mode === 'login' ? 'Sign in to Wayline' : 'Create adult account'}
           </button>

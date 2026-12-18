@@ -128,7 +128,7 @@ export function ConnectionsPage() {
                         <button
                           type="button"
                           onClick={() => respond(conn.connectionId, 'accepted')}
-                          className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#080b10]"
+                          className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)]"
                         >
                           <Check className="size-3.5" /> Accept
                         </button>
@@ -155,7 +155,7 @@ export function ConnectionsPage() {
                         <button
                           type="button"
                           onClick={() => setOpenChatId(chatOpen ? null : conn.connectionId)}
-                          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent-2)] px-3 py-1.5 text-xs font-semibold text-[#080b10]"
+                          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent-2)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)]"
                         >
                           <MessageSquare className="size-3.5" />
                           {chatOpen ? 'Hide chat' : 'Chat & negotiate'}
@@ -216,7 +216,7 @@ export function ConnectionsPage() {
                       <button
                         type="submit"
                         disabled={sending}
-                        className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[#080b10]"
+                        className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--color-on-accent)]"
                       >
                         <Send className="size-3.5" /> Send
                       </button>

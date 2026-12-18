@@ -26,8 +26,19 @@ export function GlobePinpoint({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selectedHub, setSelectedHub] = useState<HubPoint>(CORRIDOR_HUBS[0]);
   const [pinpointing, setPinpointing] = useState(false);
+  const [isLight, setIsLight] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+  );
   const targetPhiRef = useRef((90 - CORRIDOR_HUBS[0].lng) * (Math.PI / 180));
   const targetThetaRef = useRef(CORRIDOR_HUBS[0].lat * (Math.PI / 180));
+
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      setIsLight(document.documentElement.dataset.theme === 'light');
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
 
   const focusHub = (hub: HubPoint) => {
     setSelectedHub(hub);
@@ -84,13 +95,13 @@ export function GlobePinpoint({
         height: width * 2,
         phi,
         theta,
-        dark: 1,
+        dark: isLight ? 0 : 1,
         diffuse: 1.2,
         mapSamples: 12000,
-        mapBrightness: 4.5,
-        baseColor: [0.08, 0.11, 0.16],
-        markerColor: [0.78, 1.0, 0.24],
-        glowColor: [0.12, 0.2, 0.28],
+        mapBrightness: isLight ? 6 : 4.5,
+        baseColor: isLight ? [0.94, 0.96, 0.98] : [0.07, 0.1, 0.15],
+        markerColor: isLight ? [0.02, 0.31, 0.68] : [0.96, 0.72, 0.19],
+        glowColor: isLight ? [0.85, 0.89, 0.94] : [0.12, 0.18, 0.26],
         markers: CORRIDOR_HUBS.map((h) => ({
           location: [h.lat, h.lng],
           size: h.id === selectedHub.id ? 0.08 : 0.04,
@@ -99,7 +110,7 @@ export function GlobePinpoint({
           { from: [17.385, 78.4867], to: [9.9312, 76.2673] },
           { from: [9.9312, 76.2673], to: [9.1748, 76.5013] },
         ],
-        arcColor: [0.38, 0.84, 1.0],
+        arcColor: isLight ? [0.1, 0.5, 0.22] : [0.18, 0.83, 0.75],
         arcWidth: 0.5,
       });
 
@@ -124,7 +135,7 @@ export function GlobePinpoint({
       window.removeEventListener('resize', onResize);
       globe?.destroy();
     };
-  }, [selectedHub.id]);
+  }, [selectedHub.id, isLight]);
 
   return (
     <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 flex flex-col items-center">
@@ -139,7 +150,7 @@ export function GlobePinpoint({
         <button
           type="button"
           onClick={handlePinpointMe}
-          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[#080b10] transition hover:brightness-105"
+          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
         >
           <Crosshair className={`size-3.5 ${pinpointing ? 'animate-spin' : ''}`} />
           {pinpointing ? 'Pinpointing...' : 'Pinpoint Me'}

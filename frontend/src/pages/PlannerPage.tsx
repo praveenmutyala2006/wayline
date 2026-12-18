@@ -185,7 +185,7 @@ export function PlannerPage() {
         ) : (
           <Link
             to="/auth"
-            className="rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[#080b10]"
+            className="rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[var(--color-on-accent)]"
           >
             Sign in to save & match
           </Link>
@@ -323,7 +323,7 @@ export function PlannerPage() {
               type="button"
               disabled={loading}
               onClick={() => runSaveAndMatch()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-[#080b10] transition hover:brightness-105 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] transition hover:brightness-105 disabled:opacity-50"
             >
               <Sparkles className="size-4" />
               {loading ? 'Computing matches...' : 'Save journey & find overlaps'}
@@ -439,7 +439,7 @@ export function PlannerPage() {
                   }}
                   className={`rounded-lg px-2.5 py-1 font-mono font-medium transition-colors ${
                     delayMinutes === min
-                      ? 'bg-[var(--color-accent-3)] text-[#080b10]'
+                      ? 'bg-[var(--color-accent-3)] text-[var(--color-on-accent)]'
                       : 'text-[var(--color-muted)] hover:text-[var(--color-fg)]'
                   }`}
                 >

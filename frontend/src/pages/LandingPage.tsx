@@ -17,7 +17,7 @@ const WINTER_TRIPS = [
   {
     key: 'a',
     name: 'Trip A · Aarav (You)',
-    color: '#c8ff3d',
+    color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:00–09:55' },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305-ERS', time: '12:00–14:30' },
@@ -27,7 +27,7 @@ const WINTER_TRIPS = [
   {
     key: 'b',
     name: 'Trip B · Ananya',
-    color: '#61d7ff',
+    color: 'var(--color-accent-2)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:15–10:10' },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305-ERS', time: '12:00–14:30' },
@@ -148,8 +148,8 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
           minWidth: 200,
           scale: 1,
           scaleMobile: 1,
-          backgroundColor: 0x080b10,
-          color: 0x3f8a96,
+          backgroundColor: 0x0b0f14,
+          color: 0xf5b731,
           points: 7,
           maxDistance: 22,
           spacing: 17,
@@ -223,7 +223,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/plan"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#080b10] transition hover:brightness-105"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
               >
                 Open live planner <ArrowRight className="size-4" />
               </Link>
@@ -467,7 +467,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-[var(--color-faint)]">{row.rank}</span>
                       {row.best && (
-                        <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-xs font-semibold text-[#080b10]">
+                        <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-xs font-semibold text-[var(--color-on-accent)]">
                           Best match
                         </span>
                       )}
@@ -497,7 +497,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                         className="h-full rounded-full"
                         style={{
                           width: `${row.score}%`,
-                          backgroundColor: row.best ? '#c8ff3d' : '#61d7ff',
+                          backgroundColor: row.best ? 'var(--color-accent)' : 'var(--color-accent-2)',
                         }}
                       />
                     </div>
@@ -555,7 +555,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/plan"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#080b10] transition hover:brightness-105"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
               >
                 Open Journey Planner <ArrowRight className="size-4" />
               </Link>

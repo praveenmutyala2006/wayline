@@ -78,7 +78,7 @@ export function CompanionComparisonTable({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {isTopMatch && (
-              <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-[11px] font-semibold text-[#080b10]">
+              <span className="rounded-md bg-[var(--color-accent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-on-accent)]">
                 Best overlap
               </span>
             )}
@@ -112,7 +112,7 @@ export function CompanionComparisonTable({
             <button
               type="button"
               onClick={() => onConnect(match)}
-              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-[#080b10] transition hover:brightness-105"
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
             >
               <UserPlus className="size-3.5" /> Connect
             </button>

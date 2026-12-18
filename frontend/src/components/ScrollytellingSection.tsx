@@ -42,7 +42,7 @@ const DEMO_TRIPS = [
   {
     key: 'a',
     name: 'Trip A · Aarav',
-    color: '#c8ff3d',
+    color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
@@ -52,7 +52,7 @@ const DEMO_TRIPS = [
   {
     key: 'b',
     name: 'Trip B · Ananya',
-    color: '#61d7ff',
+    color: 'var(--color-accent-2)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:15', shared: true },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
@@ -172,32 +172,32 @@ export function ScrollytellingSection() {
                   <path
                     className="path-a"
                     d="M 320 26 L 320 140 C 320 185 385 195 400 225 C 385 255 397 295 400 325 C 400 360 355 395 335 432"
-                    stroke="#c8ff3d"
+                    stroke="var(--color-accent)"
                     strokeWidth="4"
                     strokeLinecap="round"
                   />
                   <path
                     className="path-b"
                     d="M 480 26 L 480 140 C 480 185 415 195 400 225 C 415 255 403 295 400 325 C 400 360 445 395 465 432"
-                    stroke="#61d7ff"
+                    stroke="var(--color-accent-2)"
                     strokeWidth="4"
                     strokeLinecap="round"
                   />
 
                   <g className="overlap-highlight">
-                    <path d="M 400 225 L 400 325" stroke="#c8ff3d" strokeWidth="22" strokeLinecap="round" opacity="0.14" />
-                    <path d="M 400 225 L 400 325" stroke="#c8ff3d" strokeWidth="4.5" strokeLinecap="round" />
+                    <path d="M 400 225 L 400 325" stroke="var(--color-accent)" strokeWidth="22" strokeLinecap="round" opacity="0.14" />
+                    <path d="M 400 225 L 400 325" stroke="var(--color-accent)" strokeWidth="4.5" strokeLinecap="round" />
                   </g>
 
-                  <circle className="pulse-ring" cx="400" cy="225" r="8" stroke="#c8ff3d" strokeWidth="1.5" />
-                  <circle className="pulse-ring" cx="400" cy="325" r="8" stroke="#ffca5c" strokeWidth="1.5" />
+                  <circle className="pulse-ring" cx="400" cy="225" r="8" stroke="var(--color-accent)" strokeWidth="1.5" />
+                  <circle className="pulse-ring" cx="400" cy="325" r="8" stroke="var(--color-accent-3)" strokeWidth="1.5" />
 
-                  <circle className="route-dot" cx="320" cy="26" r="5" fill="#c8ff3d" />
-                  <circle className="route-dot" cx="480" cy="26" r="5" fill="#61d7ff" />
-                  <circle className="route-dot" cx="400" cy="225" r="6" fill="#eef0f5" />
-                  <circle className="route-dot" cx="400" cy="325" r="6" fill="#ffca5c" />
-                  <circle className="route-dot" cx="335" cy="432" r="5" fill="#c8ff3d" />
-                  <circle className="route-dot" cx="465" cy="432" r="5" fill="#61d7ff" />
+                  <circle className="route-dot" cx="320" cy="26" r="5" fill="var(--color-accent)" />
+                  <circle className="route-dot" cx="480" cy="26" r="5" fill="var(--color-accent-2)" />
+                  <circle className="route-dot" cx="400" cy="225" r="6" fill="var(--color-fg)" />
+                  <circle className="route-dot" cx="400" cy="325" r="6" fill="var(--color-accent-3)" />
+                  <circle className="route-dot" cx="335" cy="432" r="5" fill="var(--color-accent)" />
+                  <circle className="route-dot" cx="465" cy="432" r="5" fill="var(--color-accent-2)" />
                 </svg>
               </div>
             </div>

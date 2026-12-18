@@ -20,6 +20,17 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
   const pausedRef = useRef(paused);
   const [layer, setLayer] = useState<RouteLayer>('all');
   const layerRef = useRef<RouteLayer>('all');
+  const [isLight, setIsLight] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+  );
+
+  useEffect(() => {
+    const obs = new MutationObserver(() => {
+      setIsLight(document.documentElement.dataset.theme === 'light');
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -58,16 +69,25 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
     scene.add(group);
 
     // Subtle railway coordinate grid floor
-    const grid = new THREE.GridHelper(9.2, 18, 0x263244, 0x151c26);
+    const grid = new THREE.GridHelper(
+      9.2,
+      18,
+      isLight ? 0xd0d7de : 0x263244,
+      isLight ? 0xeaeef2 : 0x151c26
+    );
     grid.position.y = -0.85;
     group.add(grid);
 
+    const accentA = isLight ? 0x0550ae : 0xf5b731;
+    const accentB = isLight ? 0x1a7f37 : 0x2dd4bf;
+    const hubAccent = isLight ? 0x9a6700 : 0xfb923c;
+
     const nodes = [
-      { pos: new THREE.Vector3(-2.6, 0.2, 0.7), color: 0xc8ff3d },   // Hyderabad
-      { pos: new THREE.Vector3(-0.35, 0.55, 0.15), color: 0xc8ff3d }, // Kochi hub
-      { pos: new THREE.Vector3(1.55, 0.15, -0.3), color: 0x61d7ff }, // Kayamkulam
-      { pos: new THREE.Vector3(2.55, 0.05, 0.35), color: 0xc8ff3d }, // Amritapuri (A)
-      { pos: new THREE.Vector3(2.5, 0.05, -0.95), color: 0x61d7ff }, // Oachira (B)
+      { pos: new THREE.Vector3(-2.6, 0.2, 0.7), color: accentA },   // Hyderabad
+      { pos: new THREE.Vector3(-0.35, 0.55, 0.15), color: accentA }, // Kochi hub
+      { pos: new THREE.Vector3(1.55, 0.15, -0.3), color: accentB }, // Kayamkulam
+      { pos: new THREE.Vector3(2.55, 0.05, 0.35), color: accentA }, // Amritapuri (A)
+      { pos: new THREE.Vector3(2.5, 0.05, -0.95), color: accentB }, // Oachira (B)
     ];
 
     const flightCurve = new THREE.CatmullRomCurve3([
@@ -91,10 +111,10 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
       nodes[4].pos,
     ]);
 
-    const matFlight = new THREE.MeshBasicMaterial({ color: 0xc8ff3d, transparent: true, opacity: 0.92 });
-    const matRail = new THREE.MeshBasicMaterial({ color: 0x61d7ff, transparent: true, opacity: 0.92 });
-    const matSplitA = new THREE.MeshBasicMaterial({ color: 0xc8ff3d, transparent: true, opacity: 0.65 });
-    const matSplitB = new THREE.MeshBasicMaterial({ color: 0x61d7ff, transparent: true, opacity: 0.65 });
+    const matFlight = new THREE.MeshBasicMaterial({ color: accentA, transparent: true, opacity: 0.92 });
+    const matRail = new THREE.MeshBasicMaterial({ color: accentB, transparent: true, opacity: 0.92 });
+    const matSplitA = new THREE.MeshBasicMaterial({ color: accentA, transparent: true, opacity: 0.65 });
+    const matSplitB = new THREE.MeshBasicMaterial({ color: accentB, transparent: true, opacity: 0.65 });
 
     const flightMesh = new THREE.Mesh(new THREE.TubeGeometry(flightCurve, 44, 0.042, 10, false), matFlight);
     const railMesh = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.042, 10, false), matRail);
@@ -116,7 +136,7 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(0.14, 0.17, 32),
           new THREE.MeshBasicMaterial({
-            color: idx === 1 ? 0xc8ff3d : 0xffca5c,
+            color: idx === 1 ? accentA : hubAccent,
             side: THREE.DoubleSide,
             transparent: true,
             opacity: 0.65,
@@ -130,11 +150,11 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
 
     const pulseA = new THREE.Mesh(
       new THREE.SphereGeometry(0.068, 14, 14),
-      new THREE.MeshBasicMaterial({ color: 0xc8ff3d })
+      new THREE.MeshBasicMaterial({ color: accentA })
     );
     const pulseB = new THREE.Mesh(
       new THREE.SphereGeometry(0.062, 14, 14),
-      new THREE.MeshBasicMaterial({ color: 0x61d7ff })
+      new THREE.MeshBasicMaterial({ color: accentB })
     );
     group.add(pulseA, pulseB);
 
@@ -204,7 +224,7 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
       window.removeEventListener('resize', onResize);
       renderer.dispose();
     };
-  }, []);
+  }, [isLight]);
 
   return (
     <div className="relative flex flex-col">
@@ -249,7 +269,7 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
                 onClick={() => setLayer(item.id)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--color-accent)] text-[#080b10]'
+                    ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                     : 'text-[var(--color-muted)] hover:bg-[var(--color-raised)] hover:text-[var(--color-fg)]'
                 }`}
               >

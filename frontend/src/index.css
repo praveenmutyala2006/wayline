@@ -2,31 +2,36 @@
 @import "lenis/dist/lenis.css";
 
 /*
-  Wayline Night Railway Map Design System
-  Priority-driven dark telemetry UI:
-  - Canvas: #080b10 (obsidian), Surface: #0e131a, Surface-2: #151c26, Raised: #1c2532
-  - Priority 1 (Primary Action / Best Match / Trip A): Electric Lime (#c8ff3d)
-  - Priority 2 (Companion / Trip B / Secondary Match): Cyan (#61d7ff)
-  - Priority 3 (Transfer Window / Delay / Alert): Amber (#ffca5c)
-  - Priority 4 (Verified / Privacy Unlock): Emerald (#34d399)
-  - Typography: Manrope (sans) + JetBrains Mono (tabular numerals & telemetry)
+  Wayline Dual-Theme System:
+  1. Midnight Signal (Dark, default):
+     - Deep railway slate canvas (#0b0f14), stepped surfaces (#111720 -> #17202b -> #1e2937)
+     - Signal Amber-Gold (#f5b731) for Primary Actions, Best Match & Trip A
+     - Signal Teal (#2dd4bf) for Companion Trip B & Secondary Match
+     - Signal Coral (#fb923c) for Transfer Warnings & Delay Toggles
+     - Clearway Emerald (#34d399) for Mutual-Consent Unlock
+  2. Primer Daylight (Light, preserved from main):
+     - Crisp #ffffff canvas, #f6f8fa surface, #d0d7de hairlines, #1f2328 ink
+     - Primer Cobalt (#0550ae) for Primary Actions & Trip A
+     - Forest Green (#1a7f37) for Verified / Companion
+     - Warm Ochre (#9a6700) for Transfer Warnings
 */
 @theme {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-bg: #080b10;
-  --color-surface: #0e131a;
-  --color-surface-2: #151c26;
-  --color-raised: #1c2532;
-  --color-line: rgb(238 240 245 / 0.08);
-  --color-line-strong: rgb(238 240 245 / 0.14);
-  --color-fg: #eef0f5;
-  --color-muted: #a3a9b8;
-  --color-faint: #7a8296;
-  --color-accent: #c8ff3d;
-  --color-accent-2: #61d7ff;
-  --color-accent-3: #ffca5c;
+  --color-bg: #0b0f14;
+  --color-surface: #111720;
+  --color-surface-2: #17202b;
+  --color-raised: #1e2937;
+  --color-line: rgb(237 242 247 / 0.08);
+  --color-line-strong: rgb(237 242 247 / 0.14);
+  --color-fg: #edf2f7;
+  --color-muted: #9aa6b8;
+  --color-faint: #6e7b8f;
+  --color-accent: #f5b731;
+  --color-accent-2: #2dd4bf;
+  --color-accent-3: #fb923c;
+  --color-on-accent: #0b0f14;
   --color-success: #34d399;
   --color-danger: #f87171;
 
@@ -38,6 +43,25 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-surface: #f6f8fa;
+  --color-surface-2: #eaeef2;
+  --color-raised: #ffffff;
+  --color-line: #d0d7de;
+  --color-line-strong: #afb8c1;
+  --color-fg: #1f2328;
+  --color-muted: #59636e;
+  --color-faint: #6e7781;
+  --color-accent: #0550ae;
+  --color-accent-2: #0969da;
+  --color-accent-3: #9a6700;
+  --color-on-accent: #ffffff;
+  --color-success: #1a7f37;
+  --color-danger: #cf222e;
 }
 
 @layer base {
@@ -64,11 +88,7 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: clip;
-  }
-
-  ::selection {
-    background: rgb(200 255 61 / 0.28);
-    color: #fff;
+    transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
   }
 
   button,
@@ -81,7 +101,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgb(200 255 61 / 0.85);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -97,7 +117,7 @@
   }
 }
 
-/* Inset hairline + subtle top highlight for architectural depth without heavy shadows */
+/* Inset hairline + subtle top highlight for architectural depth */
 @utility depth {
   border-color: transparent;
   &::after {
@@ -113,13 +133,23 @@
   }
 }
 
+:root[data-theme='light'] .depth::after {
+  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--color-line));
+}
+
 /* Fine railway map grid */
 @utility grid-lines {
   background-image:
-    linear-gradient(to right, rgb(238 240 245 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(238 240 245 / 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgb(237 242 247 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(237 242 247 / 0.035) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 75% 65% at 50% 40%, #000 20%, transparent 100%);
+}
+
+:root[data-theme='light'] .grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(31 35 40 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(31 35 40 / 0.045) 1px, transparent 1px);
 }
 
 /* Tagline word reveal as it crosses the reading line */

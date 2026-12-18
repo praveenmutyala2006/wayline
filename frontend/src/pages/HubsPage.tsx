@@ -253,7 +253,7 @@ export function HubsPage() {
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-[#080b10] hover:brightness-105"
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105"
             >
               <Plus className="size-4" /> Post tip
             </button>
