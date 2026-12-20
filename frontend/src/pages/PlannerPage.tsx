@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2, Search, Clock, Share2, Users, Wallet, ArrowLeft } from 'lucide-react';
 import { SAMPLE_LEGS, useWayline } from '../context/WaylineContext';
@@ -58,17 +58,12 @@ export function PlannerPage() {
     setStatusMessage,
   } = useWayline();
 
-  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [timeFlexibility, setTimeFlexibility] = useState(45);
   const [budgetMax, setBudgetMax] = useState(1500);
   const [companionsNeeded, setCompanionsNeeded] = useState('1–2');
   const [safetyShare, setSafetyShare] = useState<SafetyShare | null>(null);
-
-  useEffect(() => {
-    setIsAdultConfirmed(Boolean(user));
-  }, [user]);
 
   const updateLeg = (idx: number, field: keyof JourneyLeg, value: string) => {
     setLegs((prev) => prev.map((leg, i) => (i === idx ? { ...leg, [field]: value } : leg)));
@@ -104,10 +99,6 @@ export function PlannerPage() {
       setFormError('Sign in first to save a trip and find people on your route.');
       return;
     }
-    if (!isAdultConfirmed) {
-      setFormError('Confirm you are 18 or older to continue.');
-      return;
-    }
     if (legs.some((l) => !l.from.trim() || !l.to.trim())) {
       setFormError('Enter both a starting stop and destination for each leg (or pick a sample route above).');
       return;
@@ -129,7 +120,7 @@ export function PlannerPage() {
         origin: shiftedLegs[0].from,
         destination: shiftedLegs[shiftedLegs.length - 1].to,
         travelDate,
-        confirmAdult: isAdultConfirmed,
+        confirmAdult: true,
         radiusKm: 50,
         budgetMax,
         maxWaitMinutes: timeFlexibility,
@@ -354,16 +345,6 @@ export function PlannerPage() {
           >
             <Plus className="size-3.5" /> Add leg
           </button>
-
-          <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
-            <input
-              type="checkbox"
-              checked={isAdultConfirmed}
-              onChange={(e) => setIsAdultConfirmed(e.target.checked)}
-              className="accent-[var(--color-accent)]"
-            />
-            I confirm I am 18 or older.
-          </label>
         </section>
 
         <section className="space-y-5">

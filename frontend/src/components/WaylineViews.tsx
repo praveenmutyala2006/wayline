@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { Check, CheckCircle2, ShieldCheck, UserPlus } from 'lucide-react';
 import type { JourneyLeg, MatchResult, TransportMode } from '../types/wayline';
 import CountUp from './motion/CountUp';
 
@@ -195,13 +195,11 @@ export function CompanionComparisonTable({
 
 export function PrivacyGuaranteeNote() {
   return (
-    <div className="flex items-start gap-3 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]/50 p-4 text-xs text-[var(--color-muted)]">
-      <Lock className="mt-0.5 size-4 shrink-0 text-[var(--color-accent)]" />
-      <p>
-        <strong className="font-semibold text-[var(--color-fg)] inline-flex items-center gap-1">
-          <ShieldCheck className="size-3.5 text-[var(--color-success)]" /> Privacy protected:
-        </strong>{' '}
-        Your name and contact details stay hidden until both people accept a connection request.
+    <div className="flex items-center gap-2.5 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)]/50 px-4 py-3 text-xs text-[var(--color-muted)]">
+      <ShieldCheck className="size-4 shrink-0 text-[var(--color-success)]" />
+      <p className="leading-relaxed">
+        <strong className="font-semibold text-[var(--color-fg)]">Privacy protected:</strong> Your name and contact
+        details stay hidden until both people accept a connection request.
       </p>
     </div>
   );

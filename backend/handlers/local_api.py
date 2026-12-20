@@ -308,6 +308,29 @@ def create_journey(
         raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
     if not payload.legs:
         raise HTTPException(status_code=400, detail="Trip must include at least one leg.")
+    db = get_store()
+
+    def _sig(travel_date: str, legs_list: list) -> tuple:
+        normalized = []
+        for l in legs_list:
+            d = l.model_dump(by_alias=True) if hasattr(l, "model_dump") else dict(l)
+            normalized.append((
+                str(d.get("mode", "")).lower(),
+                str(d.get("from", "")).strip().lower(),
+                str(d.get("to", "")).strip().lower(),
+                str(d.get("departureTime", "")),
+                str(d.get("arrivalTime", "")),
+            ))
+        return (travel_date, tuple(normalized))
+
+    target_sig = _sig(payload.travelDate, payload.legs)
+    existing = next(
+        (j for j in db.list_journeys(user.userId) if j.status == "active" and _sig(j.travelDate, j.legs) == target_sig),
+        None,
+    )
+    if existing:
+        return existing.model_dump(by_alias=True)
+
     secured_payload = payload.model_copy(
         update={
             "userId": user.userId,
@@ -316,7 +339,7 @@ def create_journey(
             "travellerTag": user.travellerTag,
         }
     )
-    journey = get_store().create_journey(secured_payload)
+    journey = db.create_journey(secured_payload)
     return journey.model_dump(by_alias=True)
 
 

@@ -23,7 +23,7 @@ from models.schemas import (
     UserSignup,
 )
 from services.route_registry import normalize_location
-from services.seed_data import get_seed_journeys, get_seed_tips
+from services.seed_data import get_demo_incoming_connections, get_seed_journeys, get_seed_tips
 from services.sqlite_store import SQLiteStore
 
 
@@ -42,8 +42,8 @@ class DynamoDBStore:
         self._seed_if_empty()
 
     def _seed_if_empty(self) -> None:
-        j_scan = self.journeys_table.scan(Limit=1)
-        if not j_scan.get("Items"):
+        j_seed_check = self.journeys_table.get_item(Key={"journeyId": "journey_seed_7"}).get("Item")
+        if not j_seed_check:
             for j in get_seed_journeys():
                 self.journeys_table.put_item(Item=j.model_dump(by_alias=True))
         t_scan = self.tips_table.scan(Limit=1)
@@ -76,6 +76,10 @@ class DynamoDBStore:
                         "safeContact": contact,
                     }
                 )
+        if not self.connections_table.get_item(Key={"connectionId": "conn_seed_1_user_demo"}).get("Item"):
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for c in get_demo_incoming_connections("user_demo", "Aarav Sharma", "@blue_elephant", now_iso):
+                self.connections_table.put_item(Item={**c, "recordType": "CONN"})
 
     def signup_user(self, payload: UserSignup) -> AuthResponse:
         email = payload.email.strip().lower()
@@ -237,6 +241,9 @@ class DynamoDBStore:
                 travellerTag="Google-verified traveller",
                 safeContact=contact,
             )
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for c in get_demo_incoming_connections(uid, display_name.strip(), handle, now_iso):
+                self.connections_table.put_item(Item={**c, "recordType": "CONN"})
         return AuthResponse(token=self._auth_helper._issue_token(user_pub), user=user_pub)
 
     def list_journeys(self, user_id: Optional[str] = None) -> list[Journey]:

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogIn, LogOut, Moon, Sun, User } from 'lucide-react';
 import Lenis from 'lenis';
@@ -27,6 +27,25 @@ function AppShell({
   const { savedJourneys, connections, user, logout } = useWayline();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [notifOpen]);
 
   useEffect(() => {
     if (prefersReduced()) return;
@@ -56,6 +75,9 @@ function AppShell({
   const acceptedConnections = user
     ? connections.filter((c) => c.status === 'accepted')
     : [];
+  const declinedConnections = user
+    ? connections.filter((c) => c.requesterId === user.userId && c.status === 'declined')
+    : [];
   const notifications = [
     ...incomingRequests.map((c) => ({
       id: c.connectionId,
@@ -67,6 +89,10 @@ function AppShell({
         id: `${c.connectionId}-acc`,
         text: `${c.receiverHandle || c.receiverName} accepted your request`,
       })),
+    ...declinedConnections.map((c) => ({
+      id: `${c.connectionId}-dec`,
+      text: `${c.receiverHandle || c.receiverName} declined your request for ${c.matchedSegment.from} → ${c.matchedSegment.to}`,
+    })),
   ];
 
   const activeBadgeCount = acceptedConnections.length + incomingRequests.length;
@@ -118,7 +144,7 @@ function AppShell({
 
           <div className="flex items-center gap-2">
             {user ? (
-              <div className="relative flex items-center gap-2">
+              <div ref={notifRef} className="relative flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}

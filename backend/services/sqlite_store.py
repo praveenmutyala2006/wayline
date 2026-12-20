@@ -27,7 +27,7 @@ from models.schemas import (
     UserSignup,
 )
 from services.route_registry import normalize_location
-from services.seed_data import get_seed_journeys, get_seed_tips
+from services.seed_data import get_demo_incoming_connections, get_seed_journeys, get_seed_tips
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "wayline.db"
 _DEV_EPHEMERAL_SECRET = secrets.token_bytes(32)
@@ -270,6 +270,22 @@ class SQLiteStore:
                             json.dumps([l.model_dump(by_alias=True) for l in j.legs]),
                         ),
                     )
+                seed_now = datetime.now(timezone.utc).isoformat()
+                for c in get_demo_incoming_connections("user_demo", "Aarav Sharma", "@blue_elephant", seed_now):
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO connections (
+                            connectionId, requesterId, requesterName,
+                            receiverId, receiverName, journeyId, targetJourneyId,
+                            matchedSegmentJson, status, createdAt
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            c["connectionId"], c["requesterId"], c["requesterName"],
+                            c["receiverId"], c["receiverName"], c["journeyId"],
+                            c["targetJourneyId"], json.dumps(c["matchedSegment"]), c["status"], c["createdAt"],
+                        ),
+                    )
             t_count = conn.execute("SELECT COUNT(*) FROM tips").fetchone()[0]
             if t_count == 0:
                 for t in get_seed_tips():
@@ -414,6 +430,21 @@ class SQLiteStore:
                     travellerTag="Google-verified traveller",
                     safeContact=contact,
                 )
+                for c in get_demo_incoming_connections(uid, display_name.strip(), handle, now_iso):
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO connections (
+                            connectionId, requesterId, requesterName,
+                            receiverId, receiverName, journeyId, targetJourneyId,
+                            matchedSegmentJson, status, createdAt
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            c["connectionId"], c["requesterId"], c["requesterName"],
+                            c["receiverId"], c["receiverName"], c["journeyId"],
+                            c["targetJourneyId"], json.dumps(c["matchedSegment"]), c["status"], c["createdAt"],
+                        ),
+                    )
             token = self._issue_token(user_pub)
             expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
             conn.execute(

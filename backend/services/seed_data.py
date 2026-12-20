@@ -182,6 +182,148 @@ def get_seed_journeys() -> list[Journey]:
                 }
             ],
         ),
+        Journey(
+            journeyId="journey_seed_7",
+            userId="user_meera",
+            travellerName="@mint_dolphin",
+            publicHandle="@mint_dolphin",
+            travellerTag="Solo traveller",
+            origin="Mumbai",
+            destination="Pune",
+            travelDate="2026-12-22",
+            status="active",
+            legs=[
+                {
+                    "legId": "leg_s7_1",
+                    "mode": "train",
+                    "from": "Mumbai",
+                    "to": "Lonavala",
+                    "serviceId": "11007-DEC",
+                    "departureTime": "07:25",
+                    "arrivalTime": "09:30",
+                },
+                {
+                    "legId": "leg_s7_2",
+                    "mode": "train",
+                    "from": "Lonavala",
+                    "to": "Pune",
+                    "serviceId": "11007-DEC",
+                    "departureTime": "09:35",
+                    "arrivalTime": "11:05",
+                },
+            ],
+        ),
+        Journey(
+            journeyId="journey_seed_8",
+            userId="user_karthik",
+            travellerName="@coral_peacock",
+            publicHandle="@coral_peacock",
+            travellerTag="Intercity commuter",
+            origin="Mumbai",
+            destination="Lonavala",
+            travelDate="2026-12-22",
+            status="active",
+            legs=[
+                {
+                    "legId": "leg_s8_1",
+                    "mode": "train",
+                    "from": "Mumbai",
+                    "to": "Lonavala",
+                    "serviceId": "12127-INT",
+                    "departureTime": "06:50",
+                    "arrivalTime": "08:55",
+                }
+            ],
+        ),
+        Journey(
+            journeyId="journey_seed_9",
+            userId="user_ananya",
+            travellerName="@pink_panther",
+            publicHandle="@pink_panther",
+            travellerTag="Weekend traveller",
+            origin="Delhi",
+            destination="Jaipur",
+            travelDate="2026-12-22",
+            status="active",
+            legs=[
+                {
+                    "legId": "leg_s9_1",
+                    "mode": "train",
+                    "from": "Delhi",
+                    "to": "Jaipur",
+                    "serviceId": "12916-ASH",
+                    "departureTime": "06:30",
+                    "arrivalTime": "11:10",
+                }
+            ],
+        ),
+        Journey(
+            journeyId="journey_seed_10",
+            userId="user_meera",
+            travellerName="@mint_dolphin",
+            publicHandle="@mint_dolphin",
+            travellerTag="Solo traveller",
+            origin="Delhi",
+            destination="Jaipur",
+            travelDate="2026-12-22",
+            status="active",
+            legs=[
+                {
+                    "legId": "leg_s10_1",
+                    "mode": "train",
+                    "from": "Delhi",
+                    "to": "Jaipur",
+                    "serviceId": "12015-AJM",
+                    "departureTime": "05:50",
+                    "arrivalTime": "10:20",
+                }
+            ],
+        ),
+    ]
+
+
+def get_demo_incoming_connections(user_id: str, display_name: str, public_handle: str, now_iso: str) -> list[dict]:
+    return [
+        {
+            "connectionId": f"conn_seed_1_{user_id}",
+            "requesterId": "user_rohan",
+            "requesterName": "Rohan Menon",
+            "requesterHandle": "@amber_tiger",
+            "receiverId": user_id,
+            "receiverName": display_name,
+            "receiverHandle": public_handle,
+            "journeyId": "journey_seed_2",
+            "targetJourneyId": "journey_seed_1",
+            "matchedSegment": {
+                "mode": "train",
+                "from": "Kochi",
+                "to": "Kollam",
+                "departureTime": "12:00",
+                "arrivalTime": "15:20",
+            },
+            "status": "pending",
+            "createdAt": now_iso,
+        },
+        {
+            "connectionId": f"conn_seed_2_{user_id}",
+            "requesterId": "user_meera",
+            "requesterName": "Meera Krishnan",
+            "requesterHandle": "@mint_dolphin",
+            "receiverId": user_id,
+            "receiverName": display_name,
+            "receiverHandle": public_handle,
+            "journeyId": "journey_seed_7",
+            "targetJourneyId": "journey_seed_5",
+            "matchedSegment": {
+                "mode": "train",
+                "from": "Mumbai",
+                "to": "Lonavala",
+                "departureTime": "07:25",
+                "arrivalTime": "09:30",
+            },
+            "status": "pending",
+            "createdAt": now_iso,
+        },
     ]
 
 
