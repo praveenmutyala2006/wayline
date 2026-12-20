@@ -17,9 +17,13 @@ Resources:
   WaylineHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 40
+        ThrottlingRateLimit: 20
       CorsConfiguration:
         AllowOrigins:
-          - "*"
+          - "https://main.d255h2qrh87g0a.amplifyapp.com"
+          - "http://localhost:5173"
         AllowMethods:
           - GET
           - POST

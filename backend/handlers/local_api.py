@@ -629,7 +629,7 @@ def list_nearby_places(
 
     radius_m = radiusKm * 1000
     overpass_q = (
-        f"[out:json][timeout:3];"
+        f"[out:json][timeout:2];"
         f"(node[\"amenity\"~\"cafe|restaurant\"](around:{radius_m},{lat},{lon});"
         f"node[\"tourism\"~\"attraction|museum|viewpoint\"](around:{radius_m},{lat},{lon}););"
         f"out 8;"
@@ -642,7 +642,7 @@ def list_nearby_places(
             data=urlencode({"data": overpass_q}).encode("utf-8"),
             headers={"User-Agent": "Wayline/1.0"},
         )
-        with urlopen(req, timeout=3.5) as resp:
+        with urlopen(req, timeout=1.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         seen = set()
         for el in data.get("elements", []):
