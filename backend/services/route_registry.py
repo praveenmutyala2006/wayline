@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-# Canonical location registry for the curated prototype network
+# Canonical location registry for Indian corridors
 LOCATION_ALIASES: dict[str, tuple[str, str]] = {
     "hyderabad": ("hyderabad", "Hyderabad"),
     "hyd": ("hyderabad", "Hyderabad"),
     "rgia": ("hyderabad", "Hyderabad"),
+    "secunderabad": ("hyderabad", "Hyderabad"),
     "kochi": ("kochi", "Kochi"),
     "cok": ("kochi", "Kochi"),
     "ernakulam": ("kochi", "Kochi"),
@@ -32,24 +33,41 @@ LOCATION_ALIASES: dict[str, tuple[str, str]] = {
     "thiruvananthapuram": ("trivandrum", "Thiruvananthapuram"),
     "trivandrum": ("trivandrum", "Thiruvananthapuram"),
     "tvc": ("trivandrum", "Thiruvananthapuram"),
+    "mumbai": ("mumbai", "Mumbai"),
+    "bom": ("mumbai", "Mumbai"),
+    "pune": ("pune", "Pune"),
+    "pnq": ("pune", "Pune"),
+    "lonavala": ("lonavala", "Lonavala"),
+    "delhi": ("delhi", "New Delhi"),
+    "new delhi": ("delhi", "New Delhi"),
+    "del": ("delhi", "New Delhi"),
+    "jaipur": ("jaipur", "Jaipur"),
+    "jpr": ("jaipur", "Jaipur"),
+    "coimbatore": ("coimbatore", "Coimbatore"),
+    "cbe": ("coimbatore", "Coimbatore"),
 }
 
 # Ordered directed corridors per transport mode
-# Each corridor is a list of canonical location IDs in forward order.
 CURATED_CORRIDORS: dict[str, list[list[str]]] = {
     "flight": [
         ["hyderabad", "kochi", "trivandrum"],
         ["bengaluru", "kochi", "trivandrum"],
         ["chennai", "kochi"],
+        ["mumbai", "bengaluru", "kochi"],
+        ["delhi", "hyderabad", "bengaluru"],
     ],
     "train": [
         ["kochi", "alappuzha", "kayamkulam", "oachira", "karunagappally", "kollam", "trivandrum"],
-        ["hyderabad", "chennai", "kochi"],
+        ["hyderabad", "chennai", "coimbatore", "kochi"],
+        ["mumbai", "lonavala", "pune"],
+        ["delhi", "jaipur"],
     ],
     "bus": [
         ["kochi", "alappuzha", "kayamkulam", "oachira", "karunagappally", "kollam"],
         ["kayamkulam", "amritapuri"],
         ["karunagappally", "amritapuri"],
+        ["mumbai", "lonavala", "pune"],
+        ["delhi", "jaipur"],
     ],
     "auto": [
         ["kayamkulam", "amritapuri"],
@@ -60,6 +78,7 @@ CURATED_CORRIDORS: dict[str, list[list[str]]] = {
         ["kochi", "kayamkulam", "amritapuri"],
         ["kayamkulam", "amritapuri"],
         ["karunagappally", "amritapuri"],
+        ["mumbai", "lonavala", "pune"],
     ],
 }
 
@@ -89,7 +108,6 @@ def find_corridor_overlap(
     b_start, _ = normalize_location(from_b)
     b_end, _ = normalize_location(to_b)
 
-    # Direct identical endpoints always match in the same direction
     if a_start == b_start and a_end == b_end and a_start != a_end:
         return (a_start, a_end)
 
@@ -104,7 +122,6 @@ def find_corridor_overlap(
             idx_a1, idx_a2 = corridor.index(a_start), corridor.index(a_end)
             idx_b1, idx_b2 = corridor.index(b_start), corridor.index(b_end)
 
-            # Both must travel in the same direction along the corridor
             dir_a = idx_a2 - idx_a1
             dir_b = idx_b2 - idx_b1
             if dir_a == 0 or dir_b == 0 or (dir_a > 0) != (dir_b > 0):
@@ -116,7 +133,6 @@ def find_corridor_overlap(
                 if overlap_start_idx < overlap_end_idx:
                     return (corridor[overlap_start_idx], corridor[overlap_end_idx])
             else:
-                # Reverse direction along the corridor
                 overlap_start_idx = min(idx_a1, idx_b1)
                 overlap_end_idx = max(idx_a2, idx_b2)
                 if overlap_start_idx > overlap_end_idx:

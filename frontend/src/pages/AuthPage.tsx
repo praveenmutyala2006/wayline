@@ -1,24 +1,66 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, LogIn, UserPlus } from 'lucide-react';
+import { LogIn, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import { DEMO_ACCOUNTS, useWayline } from '../context/WaylineContext';
+import { waylineApi } from '../services/api';
+
+const FALLBACK_TAGS = ['@anon_otter24', '@guest_falcon51', '@anon_panda19', '@guest_lynx82'];
+
+function computeAgeFromDob(dob: string): number | null {
+  if (!dob) return null;
+  const born = new Date(dob);
+  if (Number.isNaN(born.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - born.getFullYear();
+  const mDiff = today.getMonth() - born.getMonth();
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < born.getDate())) {
+    age -= 1;
+  }
+  return age;
+}
 
 export function AuthPage() {
   const navigate = useNavigate();
-  const { loginWithCredentials, signupAccount, user } = useWayline();
+  const { loginWithCredentials, googleSignIn, signupAccount, user } = useWayline();
 
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [displayName, setDisplayName] = useState('');
   const [publicHandle, setPublicHandle] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggesting, setSuggesting] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [travellerTag, setTravellerTag] = useState('Intercity Commuter');
+  const [travellerTag, setTravellerTag] = useState('Intercity traveller');
   const [safeContact, setSafeContact] = useState('');
-  const [age, setAge] = useState(21);
+  const [dob, setDob] = useState('2002-06-15');
   const [gender, setGender] = useState('');
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Google Sign-In modal state
+  const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [gEmail, setGEmail] = useState('');
+  const [gName, setGName] = useState('');
+  const [gDob, setGDob] = useState('2001-05-10');
+  const [gError, setGError] = useState('');
+
+  const handleSuggestTag = async () => {
+    setSuggesting(true);
+    try {
+      const res = await waylineApi.suggestHandle();
+      if (res.suggestions?.length) {
+        setSuggestions(res.suggestions);
+        setPublicHandle(res.suggestions[0]);
+      }
+    } catch {
+      const pick = FALLBACK_TAGS[Math.floor(Math.random() * FALLBACK_TAGS.length)];
+      setSuggestions(FALLBACK_TAGS.slice(0, 3));
+      setPublicHandle(pick);
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -28,8 +70,9 @@ export function AuthPage() {
       if (mode === 'login') {
         await loginWithCredentials(email, password);
       } else {
-        if (!confirmAdult || age < 18) {
-          setError('You must be 18+ years old.');
+        const computedAge = computeAgeFromDob(dob);
+        if (computedAge === null || computedAge < 18 || !confirmAdult) {
+          setError('You must be 18 or older (verified by your date of birth) to create an account.');
           setLoading(false);
           return;
         }
@@ -41,13 +84,38 @@ export function AuthPage() {
           travellerTag,
           safeContact: safeContact || email,
           confirmAdult,
-          age,
+          age: computedAge,
+          dob,
           gender: gender || undefined,
         });
       }
       navigate('/plan');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(err instanceof Error ? err.message : 'Sign-in failed. Check your details and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setGError('');
+    const computedAge = computeAgeFromDob(gDob);
+    if (computedAge === null || computedAge < 18) {
+      setGError('You must be 18 or older to sign in with Google.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await googleSignIn({
+        email: gEmail,
+        displayName: gName || gEmail.split('@')[0],
+        dob: gDob,
+      });
+      setShowGoogleModal(false);
+      navigate('/plan');
+    } catch (err) {
+      setGError(err instanceof Error ? err.message : 'Google sign-in failed.');
     } finally {
       setLoading(false);
     }
@@ -66,37 +134,64 @@ export function AuthPage() {
     }
   };
 
+  const liveAge = computeAgeFromDob(dob);
+
   return (
-    <div className="mx-auto max-w-[1000px] px-6 py-12 grid gap-8 lg:grid-cols-[1fr_360px] items-start">
+    <div className="mx-auto max-w-[1000px] px-6 py-12 grid gap-8 lg:grid-cols-[1fr_340px] items-start">
       <section className="depth relative rounded-[18px] bg-[var(--color-surface)] p-6 space-y-6">
-        <div className="flex gap-2 border-b border-[var(--color-line)] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] pb-4">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold ${
+                mode === 'login'
+                  ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                  : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+              }`}
+            >
+              <LogIn className="size-3.5" /> Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setError('');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold ${
+                mode === 'signup'
+                  ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                  : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+              }`}
+            >
+              <UserPlus className="size-3.5" /> Create account
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setMode('login')}
-            className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
-              mode === 'login'
-                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-                : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
-            }`}
+            onClick={() => {
+              setGError('');
+              setShowGoogleModal(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--color-fg)] hover:border-[var(--color-accent)]"
           >
-            <LogIn className="size-3.5" /> Sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('signup')}
-            className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-colors ${
-              mode === 'signup'
-                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-                : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
-            }`}
-          >
-            <UserPlus className="size-3.5" /> Create account (18+)
+            <svg className="size-4" viewBox="0 0 24 24" aria-hidden>
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            Continue with Google
           </button>
         </div>
 
         {user && (
           <div className="rounded-[12px] border border-[var(--color-success)]/40 bg-[var(--color-success)]/10 px-4 py-3 text-xs text-[var(--color-success)]">
-            Currently signed in as <strong>{user.displayName}</strong> ({user.email}).
+            Signed in as <strong className="font-mono">{user.publicHandle}</strong> ({user.email}).
           </div>
         )}
 
@@ -108,35 +203,73 @@ export function AuthPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-4">
               <div>
-                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                  Public @tag (Unique)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-mono text-[11px] uppercase text-[var(--color-faint)]">
+                    Anonymous @tag (shown publicly)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSuggestTag}
+                    disabled={suggesting}
+                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                  >
+                    <RefreshCw className={`size-3 ${suggesting ? 'animate-spin' : ''}`} />
+                    Suggest tag
+                  </button>
+                </div>
                 <input
                   required
                   value={publicHandle}
                   onChange={(e) => setPublicHandle(e.target.value)}
-                  placeholder="@aarav_hyd"
+                  placeholder="@anon_otter24"
                   className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
                 />
+                {suggestions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {suggestions.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setPublicHandle(s)}
+                        className={`rounded-md border px-2 py-0.5 font-mono text-[11px] ${
+                          publicHandle === s
+                            ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-accent)]'
+                            : 'border-[var(--color-line-strong)] bg-[var(--color-bg)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Full name</label>
-                <input
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Role / campus</label>
-                <input
-                  value={travellerTag}
-                  onChange={(e) => setTravellerTag(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
-                />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                    Full name (private until accepted)
+                  </label>
+                  <input
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Your name"
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                    Travel style
+                  </label>
+                  <input
+                    value={travellerTag}
+                    onChange={(e) => setTravellerTag(e.target.value)}
+                    placeholder="e.g. Weekend rail commuter"
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -157,7 +290,7 @@ export function AuthPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
@@ -169,21 +302,24 @@ export function AuthPage() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                    Age (18+ verification)
+                    Date of birth (18+ check)
                   </label>
                   <input
-                    type="number"
-                    min={18}
-                    max={100}
+                    type="date"
                     required
-                    value={age}
-                    onChange={(e) => setAge(Number(e.target.value))}
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
                     className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
                   />
+                  {liveAge !== null && (
+                    <p className={`mt-1 font-mono text-[10px] ${liveAge >= 18 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}`}>
+                      {liveAge >= 18 ? `Verified ${liveAge} yrs (18+)` : `Under 18 (${liveAge} yrs)`}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                    Gender (private, verification only)
+                    Gender (optional)
                   </label>
                   <input
                     value={gender}
@@ -194,9 +330,10 @@ export function AuthPage() {
                 </div>
                 <div>
                   <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                    Contact handle (locked)
+                    Contact handle (hidden)
                   </label>
                   <input
+                    required
                     value={safeContact}
                     onChange={(e) => setSafeContact(e.target.value)}
                     placeholder="@telegram or phone"
@@ -212,7 +349,7 @@ export function AuthPage() {
                   onChange={(e) => setConfirmAdult(e.target.checked)}
                   className="accent-[var(--color-accent)]"
                 />
-                I confirm I am 18+ years old (no public karma, likes, or photos used for ranking).
+                I confirm my date of birth is accurate and I am 18 or older.
               </label>
             </>
           )}
@@ -222,16 +359,16 @@ export function AuthPage() {
             disabled={loading}
             className="w-full rounded-[10px] bg-[var(--color-accent)] py-2.5 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105 disabled:opacity-50"
           >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign in to Wayline' : 'Create adult account'}
+            {loading ? 'Signing in...' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
       </section>
 
       <aside className="space-y-4">
         <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--color-fg)]">Quick demo sign-in</h2>
+          <h2 className="text-sm font-semibold text-[var(--color-fg)]">Demo accounts</h2>
           <p className="text-xs text-[var(--color-muted)]">
-            Test multi-user matching and mutual-consent privacy lock without typing passwords.
+            Sign in with a sample account to test trips, matches, and connection requests.
           </p>
           <div className="space-y-2">
             {DEMO_ACCOUNTS.map((acc) => (
@@ -240,22 +377,103 @@ export function AuthPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => quickLogin(acc.email)}
-                className="w-full rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3.5 py-2.5 text-left hover:border-[var(--color-accent)] transition-colors"
+                className="w-full rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3.5 py-2.5 text-left hover:border-[var(--color-accent)]"
               >
-                <p className="text-xs font-semibold text-[var(--color-fg)]">{acc.name}</p>
-                <p className="font-mono text-[11px] text-[var(--color-faint)]">{acc.email}</p>
+                <p className="font-mono text-xs font-semibold text-[var(--color-fg)]">{acc.handle}</p>
+                <p className="text-[11px] text-[var(--color-faint)] mt-0.5">{acc.tag}</p>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-5 flex items-start gap-2.5 text-xs text-[var(--color-muted)]">
-          <ShieldCheck className="size-4 shrink-0 text-[var(--color-success)] mt-0.5" />
+        <div className="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-surface)]/50 p-4 text-xs text-[var(--color-muted)] space-y-1.5">
+          <p className="flex items-center gap-1.5 font-semibold text-[var(--color-fg)]">
+            <ShieldCheck className="size-4 text-[var(--color-success)]" /> Privacy by default
+          </p>
           <p>
-            Passwords use PBKDF2-HMAC-SHA256 hashing. Contact handles remain masked until both travellers accept a connection.
+            Only your anonymous <span className="font-mono">@tag</span> is shown in search results. Your name and contact handle stay hidden until both people accept a request.
           </p>
         </div>
       </aside>
+
+      {showGoogleModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="google-signin-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleGoogleSubmit}
+            className="w-full max-w-sm rounded-[16px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] p-6 shadow-xl space-y-4"
+          >
+            <h2 id="google-signin-title" className="text-base font-semibold text-[var(--color-fg)]">
+              Continue with Google
+            </h2>
+            <p className="text-xs text-[var(--color-muted)]">
+              Enter your Google email and date of birth (18+ required). You will get an anonymous <span className="font-mono">@anon_*</span> tag automatically.
+            </p>
+            {gError && (
+              <p className="rounded-lg bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger)]">
+                {gError}
+              </p>
+            )}
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                Google Email
+              </label>
+              <input
+                type="email"
+                required
+                value={gEmail}
+                onChange={(e) => setGEmail(e.target.value)}
+                placeholder="you@gmail.com"
+                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                Name (private until accepted)
+              </label>
+              <input
+                required
+                value={gName}
+                onChange={(e) => setGName(e.target.value)}
+                placeholder="Your name"
+                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                Date of birth (18+ check)
+              </label>
+              <input
+                type="date"
+                required
+                value={gDob}
+                onChange={(e) => setGDob(e.target.value)}
+                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowGoogleModal(false)}
+                className="rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-4 py-2 text-xs font-medium text-[var(--color-fg)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[var(--color-on-accent)]"
+              >
+                {loading ? 'Signing in...' : 'Continue'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

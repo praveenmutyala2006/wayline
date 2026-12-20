@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import * as THREE from 'three';
 import NetImport from 'vanta/dist/vanta.net.min';
-import { RouteCorridor3D } from '../components/RouteCorridor3D';
+import { HeroGlobeToCorridor } from '../components/HeroGlobeToCorridor';
 import { ScrollytellingSection } from '../components/ScrollytellingSection';
-import { GlobePinpoint } from '../components/GlobePinpoint';
 import CountUp from '../components/motion/CountUp';
 import SplitText from '../components/motion/SplitText';
 import { gsap, prefersReduced, useGSAP } from '../lib/gsap';
@@ -13,25 +12,25 @@ import { gsap, prefersReduced, useGSAP } from '../lib/gsap';
 type NetFn = (options: Record<string, unknown>) => { destroy?: () => void } | undefined;
 const Net = ((NetImport as { default?: NetFn } | undefined)?.default ?? NetImport) as NetFn;
 
-const WINTER_TRIPS = [
+const EXAMPLE_TRIPS = [
   {
     key: 'a',
-    name: 'Trip A · Aarav (You)',
+    name: 'Trip A · @anon_otter',
     color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:00–09:55' },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305-ERS', time: '12:00–14:30' },
-      { from: 'Kayamkulam', to: 'Amritapuri', mode: 'Auto · Final leg', time: '14:45–15:15' },
+      { from: 'Kayamkulam', to: 'Kollam', mode: 'Bus · Final leg', time: '14:45–15:25' },
     ],
   },
   {
     key: 'b',
-    name: 'Trip B · Ananya',
+    name: 'Trip B · @anon_falcon',
     color: 'var(--color-accent-2)',
     legs: [
-      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:15–10:10' },
+      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:00–09:55' },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305-ERS', time: '12:00–14:30' },
-      { from: 'Kayamkulam', to: 'Oachira', mode: 'Bus · Final leg', time: '14:50–15:20' },
+      { from: 'Kayamkulam', to: 'Oachira', mode: 'Auto · Final leg', time: '14:50–15:15' },
     ],
   },
 ];
@@ -40,41 +39,41 @@ const SCOREBOARD = [
   {
     rank: '01',
     best: true,
-    name: 'Ananya Nair',
+    handle: '@anon_falcon',
     route: 'Hyderabad → Kochi → Kayamkulam → Oachira',
-    score: 85,
+    score: 82,
     legs: '2 of 3',
-    gap: '15 min',
-    overlap: 'Flight + Train',
-    reason: 'Same flight 6E-642 & train 16305-ERS; 15m departure window.',
+    gap: '0 min',
+    overlap: 'Flight 6E-642 + Train 16305',
+    reason: 'Same flight and train from Hyderabad to Kayamkulam with matching times.',
   },
   {
     rank: '02',
     best: false,
-    name: 'Rohan Menon',
-    route: 'Hyderabad → Kochi → Kayamkulam → Kollam',
-    score: 70,
+    handle: '@anon_lynx',
+    route: 'Bengaluru → Kochi → Kollam',
+    score: 62,
     legs: '1 of 3',
-    gap: '20 min',
+    gap: '0 min',
     overlap: 'Train 16305-ERS',
-    reason: 'Shares Kochi → Kayamkulam rail corridor with compatible transfer.',
+    reason: 'Shares the Kochi → Kollam train leg.',
   },
   {
     rank: '03',
     best: false,
-    name: 'Meera Krishnan',
-    route: 'Bengaluru → Kochi → Kayamkulam → Amritapuri',
+    handle: '@anon_panda',
+    route: 'Hyderabad → Kochi → Alappuzha',
     score: 62,
     legs: '1 of 3',
-    gap: '35 min',
-    overlap: 'Kayamkulam → Amritapuri',
-    reason: 'Arrives Kochi from Bengaluru; shares onward rail & auto split.',
+    gap: '0 min',
+    overlap: 'Flight 6E-642',
+    reason: 'Shares the Hyderabad → Kochi flight and transfers through Kochi.',
   },
 ];
 
-const TAGLINE_LINES = ['Two trips home.', 'One shared corridor.'];
+const TAGLINE_LINES = ['Two trips.', 'One shared route.'];
 
-export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) {
+export function LandingPage() {
   const problemRef = useRef<HTMLElement>(null);
   const taglineRef = useRef<HTMLElement>(null);
   const netRef = useRef<HTMLDivElement>(null);
@@ -184,60 +183,51 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
           <div>
             <p className="flex items-center gap-2.5 text-sm font-medium text-[var(--color-muted)]">
               <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent)]" />
-              Multi-modal travel, leg by leg
+              Going somewhere?
             </p>
 
             <h1 className="mt-5 text-balance text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[58px] lg:text-[68px]">
-              <span className="block text-[var(--color-fg)]">Find the part</span>
-              <span className="block text-[var(--color-accent)]">of the trip you share.</span>
+              <span className="block text-[var(--color-fg)]">Find people</span>
+              <span className="block text-[var(--color-accent)]">travelling your way.</span>
             </h1>
 
             <p className="mt-6 max-w-[540px] text-pretty text-[17px] leading-relaxed text-[var(--color-muted)] sm:text-[18px]">
-              Wayline compares multi-leg trips segment by segment. Whether you commute between cities or travel solo, discover people sharing part of your route and unlock practical transfer-hub tips.
+              Share your trip, see who overlaps on flights, trains, or buses, and get useful tips at your stops along the way.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/plan"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105"
               >
-                Open live planner <ArrowRight className="size-4" />
+                Add your trip <ArrowRight className="size-4" />
               </Link>
               <a
                 href="#scoring"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-5 py-3 text-sm font-medium text-[var(--color-fg)] transition hover:bg-[var(--color-surface-2)]"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-5 py-3 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-2)]"
               >
-                See how scoring works <ArrowDown className="size-4" />
+                See how it works <ArrowDown className="size-4" />
               </a>
             </div>
-
-            <p className="mt-4 font-mono text-xs text-[var(--color-faint)]">
-              Explainable leg-by-leg matching · Mutual-consent privacy
-            </p>
           </div>
 
           <div className="relative">
             <div className="depth relative overflow-hidden rounded-[16px] bg-[var(--color-surface)]">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--color-line)] px-5 py-3.5">
-                <p className="text-sm font-medium text-[var(--color-fg)]">Overlap preview</p>
-                <p className="font-mono text-xs text-[var(--color-faint)]">Live corridor</p>
-              </div>
-
-              <RouteCorridor3D paused={scenePaused} />
+              <HeroGlobeToCorridor />
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--color-line)] px-5 py-4">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-[var(--color-faint)]">Best match</p>
-                  <p className="mt-0.5 truncate text-lg font-semibold tracking-[-0.02em] text-[var(--color-fg)]">
-                    Ananya Nair
+                  <p className="text-xs font-medium text-[var(--color-faint)]">Top match</p>
+                  <p className="mt-0.5 truncate font-mono text-lg font-semibold tracking-tight text-[var(--color-fg)]">
+                    @anon_falcon
                   </p>
                   <p className="mt-0.5 font-mono text-xs text-[var(--color-muted)]">
-                    2 of 3 legs shared · Flight 6E-642 + Train 16305
+                    2 of 3 legs match · Flight + Train
                   </p>
                 </div>
                 <div className="flex items-baseline gap-1">
                   <CountUp
-                    to={85}
+                    to={82}
                     trigger="load"
                     duration={1.1}
                     className="text-5xl font-semibold leading-none tracking-[-0.04em] text-[var(--color-accent)] tabular-nums"
@@ -250,11 +240,11 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
         </div>
       </section>
 
-      {/* 2. THE WINTER GAP */}
+      {/* 2. THE GAP */}
       <section ref={problemRef} className="relative border-t border-[var(--color-line)] py-20 sm:py-28">
         <div className="mx-auto grid max-w-[1180px] gap-12 px-6 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <p className="text-sm font-medium text-[var(--color-accent)]">The gap</p>
+            <p className="text-sm font-medium text-[var(--color-accent)]">Why leg by leg</p>
             <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
               <SplitText
                 text="Someone is going part of your way."
@@ -269,12 +259,12 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
               />
             </h2>
             <p className="mt-5 max-w-md text-pretty text-base leading-relaxed text-[var(--color-muted)]">
-              Most travel apps only match identical final destinations, so shared flights, trains, and layovers stay invisible. Wayline starts with the legs you have in common.
+              You do not need the same final destination to share a ride. Wayline compares each travel leg and highlights the exact part you have in common.
             </p>
 
             <dl className="mt-8 border-y border-[var(--color-line)]">
               <div className="flex items-center justify-between gap-4 border-b border-[var(--color-line)] py-3.5">
-                <dt className="text-sm text-[var(--color-muted)]">trips on the same corridor</dt>
+                <dt className="text-sm text-[var(--color-muted)]">trips on the same route</dt>
                 <dd className="text-2xl font-semibold tabular-nums">
                   <CountUp to={2} duration={0.9} />
                 </dd>
@@ -295,12 +285,12 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
           </div>
 
           <div className="flex flex-col gap-10">
-            {WINTER_TRIPS.map((trip) => (
+            {EXAMPLE_TRIPS.map((trip) => (
               <div key={trip.key} className="border-t border-[var(--color-line-strong)] pt-5">
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2.5">
                     <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: trip.color }} />
-                    <h3 className="text-base font-semibold text-[var(--color-fg)]">{trip.name}</h3>
+                    <h3 className="font-mono text-base font-semibold text-[var(--color-fg)]">{trip.name}</h3>
                   </div>
                   <span className="font-mono text-xs text-[var(--color-muted)]">{trip.legs.length} legs</span>
                 </div>
@@ -342,7 +332,7 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
             ))}
           </p>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--color-muted)]">
-            Every shared segment is explainable. Every transfer point surfaces verified local tips before you arrive.
+            Every match shows the exact legs you share, and every stop shows practical tips from people who passed through recently.
           </p>
         </div>
       </section>
@@ -350,69 +340,15 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
       {/* 4. SCROLLYTELING CONVERGENCE + 4-RULE INTERACTIVE EXPLORER */}
       <ScrollytellingSection />
 
-      {/* 4.5. 4-STEP PRIVACY-FIRST FLOW + 3D GLOBE PINPOINT */}
-      <section className="border-t border-[var(--color-line)] py-20 sm:py-28">
-        <div className="mx-auto max-w-[1180px] px-6 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] items-center">
-          <div className="space-y-6">
-            <div>
-              <p className="text-sm font-medium text-[var(--color-accent)]">Privacy-first workflow</p>
-              <h2 className="mt-2 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
-                Pinpoint your hub. Keep your profile bias-free.
-              </h2>
-              <p className="mt-4 text-base text-[var(--color-muted)] leading-relaxed">
-                No public karma, no likes/dislikes, and no looks-based filtering. Match strictly by masked 50km corridor, budget, wait window, and a 3-way handshake.
-              </p>
-            </div>
-
-            <ol className="divide-y divide-[var(--color-line)] border-y border-[var(--color-line)]">
-              {[
-                {
-                  step: '01',
-                  title: 'Pseudonymous @tag profile',
-                  desc: 'Unique @tag and display name only. Age/gender reserved for verification—never public rating or karma.',
-                },
-                {
-                  step: '02',
-                  title: '3D Globe + Pinpoint Me (50km masked)',
-                  desc: 'Pinpoints your nearest transit hub inside a 50km masked radius; exact coordinates are never broadcast.',
-                },
-                {
-                  step: '03',
-                  title: 'Budget, wait window & companion range',
-                  desc: 'Adjust radius (10–150km), approximate fare budget, wait tolerance, and group size.',
-                },
-                {
-                  step: '04',
-                  title: '3-Way Handshake + Negotiation Chat',
-                  desc: 'Broadcast intent → Companion agrees → You Accept, Reject, or Queue → Unlock chat & family safety share.',
-                },
-              ].map((item) => (
-                <li key={item.step} className="flex items-start gap-4 py-4">
-                  <span className="font-mono text-xs font-semibold text-[var(--color-accent)] mt-0.5">
-                    {item.step}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--color-fg)]">{item.title}</p>
-                    <p className="mt-0.5 text-xs text-[var(--color-muted)]">{item.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <GlobePinpoint radiusKm={50} />
-        </div>
-      </section>
-
-      {/* 5. RANKED SCOREBOARD */}
+      {/* 5. RANKED MATCHES */}
       <section className="border-t border-[var(--color-line)] py-20 sm:py-28">
         <div className="mx-auto max-w-[1180px] px-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[var(--color-accent)]">The scoreboard</p>
+              <p className="text-sm font-medium text-[var(--color-accent)]">Ranked results</p>
               <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
                 <SplitText
-                  text="Why Ananya wins, and why Rohan still matters."
+                  text="Clear matches, ranked by route fit."
                   tag="span"
                   trigger="view"
                   splitType="words"
@@ -424,18 +360,18 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                 />
               </h2>
             </div>
-            <p className="font-mono text-xs text-[var(--color-faint)]">Same input. Same order. Same reasons.</p>
+            <p className="font-mono text-xs text-[var(--color-faint)]">Anonymous @tags until you both accept.</p>
           </div>
 
           <div className="mt-10 overflow-x-auto border-y border-[var(--color-line-strong)]">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--color-line-strong)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)]">
-                  <th className="py-3 pr-4 font-medium">Rank & Traveller</th>
-                  <th className="py-3 pr-4 font-medium">Match Score</th>
-                  <th className="py-3 pr-4 font-medium">Shared Legs</th>
-                  <th className="py-3 pr-4 font-medium">Time Gap</th>
-                  <th className="py-3 font-medium">Deterministic Reason</th>
+                  <th className="py-3 pr-4 font-medium">Traveller</th>
+                  <th className="py-3 pr-4 font-medium">Match</th>
+                  <th className="py-3 pr-4 font-medium">Shared legs</th>
+                  <th className="py-3 pr-4 font-medium">Time gap</th>
+                  <th className="py-3 font-medium">Why it matches</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-line)]">
@@ -447,10 +383,10 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
                     <td className="py-4 pr-4 align-top">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs text-[var(--color-faint)]">{row.rank}</span>
-                        <span className="text-base font-semibold text-[var(--color-fg)]">{row.name}</span>
+                        <span className="font-mono text-base font-semibold text-[var(--color-fg)]">{row.handle}</span>
                         {row.best && (
                           <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-[var(--color-accent)] text-[var(--color-on-accent)]">
-                            Best match
+                            Top match
                           </span>
                         )}
                       </div>
@@ -495,17 +431,16 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
         </div>
       </section>
 
-      {/* 6. BOTTOM CTA WITH VANTA.JS NET + AWS ARCHITECTURE */}
+      {/* 6. BOTTOM CTA */}
       <section className="relative overflow-hidden border-t border-[var(--color-line)] py-20 sm:py-28">
         <div ref={netRef} aria-hidden className="absolute inset-0 opacity-30" />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[var(--color-bg)]/55" />
 
         <div className="relative mx-auto max-w-[1180px] px-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-[var(--color-accent)]">Wayline</p>
-            <h2 className="mt-3 text-balance text-4xl font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl">
+            <h2 className="text-balance text-4xl font-semibold leading-[1.04] tracking-[-0.035em] sm:text-6xl">
               <SplitText
-                text="Find your overlap."
+                text="Add your trip."
                 tag="span"
                 trigger="view"
                 splitType="words, chars"
@@ -517,39 +452,22 @@ export function LandingPage({ scenePaused = false }: { scenePaused?: boolean }) 
               />
             </h2>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--color-muted)]">
-              Run your multi-leg itinerary through the deterministic matcher, test +15m/+30m delay shifts, and inspect verified transfer hub tips.
+              Enter your travel legs to find people on your route, or browse tips for your next transfer stop.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/plan"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] transition hover:brightness-105"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105"
               >
-                Open Journey Planner <ArrowRight className="size-4" />
+                Add your trip <ArrowRight className="size-4" />
               </Link>
               <Link
                 to="/hubs"
-                className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-5 py-3 text-sm font-medium text-[var(--color-fg)] transition hover:bg-[var(--color-surface-2)]"
+                className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-5 py-3 text-sm font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-2)]"
               >
-                Explore Transfer Hubs
+                Browse travel tips
               </Link>
-            </div>
-
-            <div className="mt-12 max-w-2xl border-y border-[var(--color-line-strong)] py-5">
-              <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-faint)]">
-                How Wayline runs on AWS
-              </p>
-              <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-xs text-[var(--color-fg)] sm:text-sm">
-                {['Amplify Hosting', 'API Gateway', 'AWS Lambda', 'DynamoDB'].map((item, idx, arr) => (
-                  <li key={item} className="flex items-center gap-3">
-                    <span className="font-semibold">{item}</span>
-                    {idx < arr.length - 1 && <ArrowRight className="size-3.5 text-[var(--color-accent)]" />}
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-3 text-xs leading-relaxed text-[var(--color-muted)]">
-                Mutual-consent privacy lock enforced server-side. Verified 18+ community.
-              </p>
             </div>
           </div>
         </div>

@@ -6,16 +6,25 @@ type RouteLayer = 'all' | 'flight' | 'rail' | 'split';
 interface RouteCorridor3DProps {
   paused: boolean;
   compact?: boolean;
+  tripALabel?: string;
+  tripBLabel?: string;
+  hubLabel?: string;
 }
 
 const LAYER_LABELS: { id: RouteLayer; label: string }[] = [
   { id: 'all', label: 'All legs' },
-  { id: 'flight', label: 'Flight arc' },
-  { id: 'rail', label: 'Rail spine' },
+  { id: 'flight', label: 'Leg 1' },
+  { id: 'rail', label: 'Leg 2' },
   { id: 'split', label: 'Final split' },
 ];
 
-export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProps) {
+export function RouteCorridor3D({
+  paused,
+  compact = false,
+  tripALabel = 'Trip A · London → Annecy',
+  tripBLabel = 'Trip B · London → Marseille',
+  hubLabel = 'Paris hub',
+}: RouteCorridor3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(paused);
   const [layer, setLayer] = useState<RouteLayer>('all');
@@ -228,22 +237,24 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
 
   return (
     <div className="relative flex flex-col">
-      <div
-        ref={containerRef}
-        className={`relative w-full overflow-hidden bg-[var(--color-surface)] ${
-          compact ? 'h-[260px]' : 'h-[320px] sm:h-[360px]'
-        }`}
-        aria-label="Interactive 3D multi-modal corridor from Hyderabad to Kochi, Kayamkulam, Amritapuri, and Oachira"
-      />
+      <div className="relative overflow-hidden bg-[var(--color-surface)]">
+        <div aria-hidden className="grid-lines pointer-events-none absolute inset-0" />
+        <div
+          ref={containerRef}
+          className={`relative w-full ${
+            compact ? 'h-[260px]' : 'h-[320px] sm:h-[360px]'
+          }`}
+          aria-label={`Interactive 3D route preview for ${tripALabel} and ${tripBLabel}`}
+        />
+      </div>
 
-      {/* Legend overlay matching night railway map */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4">
         <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
           <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent-2)]" />
-          Trip B · Hyderabad → Oachira
+          {tripBLabel}
         </p>
         <p className="hidden items-center gap-2 font-mono text-[11px] text-[var(--color-faint)] sm:flex">
-          Kochi hub
+          {hubLabel}
           <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-accent-3)]" />
         </p>
       </div>
@@ -251,10 +262,10 @@ export function RouteCorridor3D({ paused, compact = false }: RouteCorridor3DProp
       <div className="pointer-events-none absolute inset-x-0 bottom-11 flex items-end justify-between gap-3 px-4">
         <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
           <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent)]" />
-          Trip A · Hyderabad → Amritapuri
+          {tripALabel}
         </p>
         <p className="hidden font-mono text-[11px] text-[var(--color-faint)] sm:block">
-          Shared flight + rail corridor
+          Shared route legs
         </p>
       </div>
 

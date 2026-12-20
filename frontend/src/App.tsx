@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { LogIn, LogOut, Moon, Pause, Play, Sun } from 'lucide-react';
+import { LogIn, LogOut, Moon, Sun } from 'lucide-react';
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger, prefersReduced } from './lib/gsap';
 import { WaylineProvider, useWayline } from './context/WaylineContext';
@@ -14,19 +14,16 @@ import { WaylineLogo } from './components/WaylineLogo';
 
 function AppShell({
   children,
-  scenePaused,
-  setScenePaused,
   theme,
   toggleTheme,
 }: {
   children: ReactNode;
-  scenePaused: boolean;
-  setScenePaused: (v: boolean) => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
 }) {
   const { pathname } = useLocation();
   const { savedJourneys, connections, user, logout } = useWayline();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     if (prefersReduced()) return;
@@ -49,11 +46,23 @@ function AppShell({
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  const pendingIncomingCount = user
+    ? connections.filter((c) => c.receiverId === user.userId && c.status === 'pending').length
+    : 0;
+  const acceptedCount = user
+    ? connections.filter((c) => c.status === 'accepted').length
+    : 0;
+  const activeBadgeCount = pendingIncomingCount + acceptedCount;
+
   const navItems = [
-    { to: '/', label: 'Overview' },
-    { to: '/plan', label: `Journey Planner (${savedJourneys.length})` },
-    { to: '/hubs', label: 'Transfer Hubs' },
-    { to: '/connections', label: `Connections (${connections.length})` },
+    { to: '/', label: 'Home' },
+    { to: '/plan', label: savedJourneys.length ? `My trips (${savedJourneys.length})` : 'My trips' },
+    { to: '/hubs', label: 'Travel tips' },
+    {
+      to: '/connections',
+      label: activeBadgeCount ? `Connections (${activeBadgeCount})` : 'Connections',
+      hasAlert: pendingIncomingCount > 0,
+    },
   ];
 
   return (
@@ -72,13 +81,19 @@ function AppShell({
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                     active
                       ? 'bg-[var(--color-surface-2)] text-[var(--color-accent)]'
                       : 'text-[var(--color-muted)] hover:text-[var(--color-fg)] hover:bg-[var(--color-surface)]'
                   }`}
                 >
                   {item.label}
+                  {item.hasAlert && (
+                    <span
+                      aria-label="New connection requests"
+                      className="size-1.5 rounded-full bg-[var(--color-accent)]"
+                    />
+                  )}
                 </Link>
               );
             })}
@@ -87,16 +102,18 @@ function AppShell({
           <div className="flex items-center gap-2">
             {user ? (
               <div className="flex items-center gap-2">
-                <span className="hidden sm:inline text-xs font-medium text-[var(--color-muted)]">
-                  {user.displayName}
+                <span className="hidden sm:inline font-mono text-xs font-medium text-[var(--color-muted)]">
+                  {user.publicHandle || '@traveller'}
                 </span>
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => setConfirmSignOut(true)}
                   title="Sign out"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+                  aria-label="Sign out"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)] hover:border-[var(--color-fg)]/30"
                 >
                   <LogOut className="size-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
                 </button>
               </div>
             ) : (
@@ -112,20 +129,10 @@ function AppShell({
               type="button"
               onClick={toggleTheme}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
-              title={theme === 'dark' ? 'Switch to Primer Daylight (Light)' : 'Switch to Midnight Signal (Dark)'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             >
               {theme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setScenePaused(!scenePaused)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
-              title={scenePaused ? 'Resume 3D corridor' : 'Pause 3D corridor'}
-              aria-label={scenePaused ? 'Resume 3D corridor' : 'Pause 3D corridor'}
-            >
-              {scenePaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
             </button>
           </div>
         </div>
@@ -135,16 +142,52 @@ function AppShell({
 
       <footer className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/50 py-6 text-xs text-[var(--color-faint)]">
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-6">
-          <p className="font-mono">Wayline · Multi-modal route matching & transfer-hub intelligence</p>
-          <p>Deterministic matching · Mutual-consent privacy · 18+ community</p>
+          <p className="font-mono">Wayline · Share part of the trip</p>
+          <p>18+ only · Contact details stay hidden until both people accept</p>
         </div>
       </footer>
+
+      {confirmSignOut && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="signout-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-[16px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] p-6 shadow-xl space-y-4">
+            <h2 id="signout-title" className="text-base font-semibold text-[var(--color-fg)]">
+              Sign out of Wayline?
+            </h2>
+            <p className="text-sm text-[var(--color-muted)]">
+              Your saved trips and connection requests will stay in your account for when you return.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmSignOut(false)}
+                className="rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-4 py-2 text-xs font-medium text-[var(--color-fg)] hover:bg-[var(--color-surface-2)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setConfirmSignOut(false);
+                }}
+                className="rounded-[10px] bg-[var(--color-danger)] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export function App() {
-  const [scenePaused, setScenePaused] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window === 'undefined') return 'light';
     return (localStorage.getItem('wayline_theme') as 'dark' | 'light') || 'light';
@@ -160,14 +203,9 @@ export function App() {
   return (
     <BrowserRouter>
       <WaylineProvider>
-        <AppShell
-          scenePaused={scenePaused}
-          setScenePaused={setScenePaused}
-          theme={theme}
-          toggleTheme={toggleTheme}
-        >
+        <AppShell theme={theme} toggleTheme={toggleTheme}>
           <Routes>
-            <Route path="/" element={<LandingPage scenePaused={scenePaused} />} />
+            <Route path="/" element={<LandingPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/plan" element={<PlannerPage />} />
             <Route path="/hubs" element={<HubsPage />} />

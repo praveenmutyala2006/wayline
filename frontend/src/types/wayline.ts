@@ -58,6 +58,7 @@ export interface MatchResult {
   otherJourneyId: string;
   otherUserId: string;
   otherTravellerName: string;
+  otherPublicHandle?: string;
   otherTravellerTag: string;
   otherOrigin: string;
   otherDestination: string;
@@ -73,14 +74,17 @@ export interface Connection {
   connectionId: string;
   requesterId: string;
   requesterName: string;
+  requesterHandle?: string;
   receiverId: string;
   receiverName: string;
+  receiverHandle?: string;
   journeyId: string;
   targetJourneyId: string;
   matchedSegment: MatchedSegment;
   status: 'pending' | 'accepted' | 'declined' | 'queued' | 'withdrawn' | 'disconnected';
   createdAt: string;
   peerSafeContact?: string | null;
+  peerDisplayName?: string | null;
 }
 
 export interface UserPublic {
@@ -109,6 +113,8 @@ export interface TravelTip {
   lastObservedAt: string;
   helpfulCount: number;
   estimatedMinutesNeeded: number;
+  sourceType?: 'user' | 'external';
+  externalUrl?: string | null;
 }
 
 export interface ChatMessage {

@@ -1,15 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, ThumbsUp, MapPin, Plus } from 'lucide-react';
+import { Clock, ExternalLink, MapPin, Plus, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
 import type { TipCategory, TravelTip } from '../types/wayline';
 import CountUp from '../components/motion/CountUp';
 
 const HUBS = [
+  { id: 'all', label: 'All stops' },
   { id: 'kochi', label: 'Kochi (Ernakulam / COK)' },
   { id: 'kayamkulam', label: 'Kayamkulam Junction' },
   { id: 'hyderabad', label: 'Hyderabad (RGIA / SC)' },
+  { id: 'bengaluru', label: 'Bengaluru (KSR / BLR)' },
+  { id: 'mumbai', label: 'Mumbai (CSMT / Dadar)' },
+  { id: 'delhi', label: 'New Delhi (NDLS / IGI)' },
 ];
 
 const CATEGORIES: { id: TipCategory | 'all'; label: string }[] = [
@@ -17,16 +21,40 @@ const CATEGORIES: { id: TipCategory | 'all'; label: string }[] = [
   { id: 'food', label: 'Food' },
   { id: 'waiting', label: 'Waiting' },
   { id: 'charging', label: 'Charging' },
-  { id: 'transport', label: 'Transport' },
+  { id: 'transport', label: 'Local transit' },
+  { id: 'transfer', label: 'Transfers' },
   { id: 'restrooms', label: 'Restrooms' },
-  { id: 'transfer', label: 'Transfer' },
   { id: 'shops', label: 'Shops' },
 ];
+
+function isValidTipInput(title: string, desc: string): string | null {
+  const t = title.trim();
+  const d = desc.trim();
+  if (t.length < 5 || d.length < 12) {
+    return 'Enter a clear title (5+ characters) and details (12+ characters).';
+  }
+  const combined = `${t} ${d}`.toLowerCase();
+  const words = combined.match(/[a-z]{2,}/g) || [];
+  if (words.length < 3) {
+    return 'Write a genuine tip using real words so other travellers can use it.';
+  }
+  const alpha = combined.replace(/[^a-z]/g, '');
+  if (alpha.length > 0) {
+    const vowels = (alpha.match(/[aeiouy]/g) || []).length;
+    if (vowels / alpha.length < 0.18) {
+      return 'Your tip looks like random characters. Please write a clear description.';
+    }
+  }
+  if (/(.)\1{4,}/.test(combined) || /[bcdfghjklmnpqrstvwxz]{6,}/.test(combined)) {
+    return 'Your tip looks like random characters. Please write a clear description.';
+  }
+  return null;
+}
 
 export function HubsPage() {
   const { user } = useWayline();
   const [tips, setTips] = useState<TravelTip[]>([]);
-  const [selectedHub, setSelectedHub] = useState('kochi');
+  const [selectedHub, setSelectedHub] = useState('all');
   const [category, setCategory] = useState<TipCategory | 'all'>('all');
   const [layoverMin, setLayoverMin] = useState(45);
 
@@ -35,6 +63,9 @@ export function HubsPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [poppedTipId, setPoppedTipId] = useState<string | null>(null);
+  const [votedDownIds, setVotedDownIds] = useState<string[]>([]);
 
   useEffect(() => {
     waylineApi
@@ -44,13 +75,21 @@ export function HubsPage() {
   }, []);
 
   const filtered = tips.filter((t) => {
-    const hubMatch = t.locationName.toLowerCase().includes(selectedHub) || t.locationId.toLowerCase().includes(selectedHub);
+    const hubMatch =
+      selectedHub === 'all' ||
+      t.locationName.toLowerCase().includes(selectedHub) ||
+      t.locationId.toLowerCase().includes(selectedHub);
     const catMatch = category === 'all' || t.category === category;
     const walkMatch = t.estimatedMinutesNeeded <= layoverMin;
     return hubMatch && catMatch && walkMatch;
   });
 
+  const userTips = filtered.filter((t) => t.sourceType !== 'external');
+  const externalLinks = filtered.filter((t) => t.sourceType === 'external');
+
   const handleUpvote = async (tipId: string) => {
+    setPoppedTipId(tipId);
+    setTimeout(() => setPoppedTipId((prev) => (prev === tipId ? null : prev)), 400);
     try {
       const updated = await waylineApi.voteTipHelpful(tipId);
       setTips((prev) => prev.map((t) => (t.tipId === tipId ? updated : t)));
@@ -59,28 +98,52 @@ export function HubsPage() {
     }
   };
 
+  const handleDislike = async (tipId: string) => {
+    if (votedDownIds.includes(tipId)) return;
+    setVotedDownIds((prev) => [...prev, tipId]);
+    try {
+      const res = await waylineApi.dislikeTip(tipId);
+      if (res.removed) {
+        setTips((prev) => prev.filter((t) => t.tipId !== tipId));
+        setNotice('Tip removed after community feedback.');
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user || !newTitle.trim()) return;
-    const hubLabel = HUBS.find((h) => h.id === selectedHub)?.label.split(' ')[0] || 'Kochi';
+    setNotice('');
+    setError('');
+    if (!user) return;
+
+    const validationError = isValidTipInput(newTitle, newDesc);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    const targetHubId = selectedHub === 'all' ? 'kochi' : selectedHub;
+    const hubLabel = HUBS.find((h) => h.id === targetHubId)?.label || targetHubId;
     try {
       const created = await waylineApi.createTip({
-        locationId: selectedHub,
+        locationId: targetHubId,
         locationName: hubLabel,
         category: newCategory,
         title: newTitle.trim(),
-        description: newDesc.trim() || newTitle.trim(),
+        description: newDesc.trim(),
         authorId: user.userId,
-        authorName: user.displayName,
+        authorName: user.publicHandle || '@traveller',
         lastObservedAt: new Date().toISOString().slice(0, 10),
         estimatedMinutesNeeded: newWalk,
       });
       setTips((prev) => [created, ...prev]);
       setNewTitle('');
       setNewDesc('');
-      setNotice('Tip added to transfer hub registry.');
+      setNotice('Tip added.');
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to post tip.');
+      setError(err instanceof Error ? err.message : 'Could not save your tip. Try again.');
     }
   };
 
@@ -88,19 +151,19 @@ export function HubsPage() {
     <div className="mx-auto max-w-[1180px] px-6 py-10 space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-line)] pb-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-accent-3)]">
-            Transfer Hubs
-          </p>
-          <h1 className="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-[var(--color-fg)]">
-            Context-aware station & stop knowledge
+          <h1 className="text-3xl font-semibold tracking-[-0.03em] text-[var(--color-fg)]">
+            Travel tips
           </h1>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            Station food, charging, and transfer tips that fit your layover time.
+          </p>
         </div>
         <div className="text-right">
           <p className="font-mono text-2xl font-semibold text-[var(--color-accent-3)] tabular-nums">
-            <CountUp to={filtered.length} duration={0.7} /> tips
+            <CountUp to={filtered.length} duration={0.6} /> tips
           </p>
           <p className="font-mono text-[11px] text-[var(--color-faint)]">
-            reachable within {layoverMin}m layover
+            within {layoverMin} min layover
           </p>
         </div>
       </div>
@@ -108,7 +171,7 @@ export function HubsPage() {
       <search className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-3">
         <div>
           <label className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)] mb-1.5">
-            Transfer hub
+            Stop or station
           </label>
           <select
             value={selectedHub}
@@ -142,11 +205,11 @@ export function HubsPage() {
 
         <div>
           <label className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)] mb-1.5">
-            Layover window: <strong className="text-[var(--color-accent-3)]">{layoverMin}m</strong>
+            Available time: <strong className="text-[var(--color-accent-3)]">{layoverMin} min</strong>
           </label>
           <input
             type="range"
-            min={15}
+            min={10}
             max={180}
             step={5}
             value={layoverMin}
@@ -156,54 +219,115 @@ export function HubsPage() {
         </div>
       </search>
 
-      <div className="space-y-3">
-        {filtered.length === 0 ? (
+      {/* Traveller tips (internal) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[var(--color-fg)]">
+            From Wayline travellers ({userTips.length})
+          </h2>
+          <span className="font-mono text-[11px] text-[var(--color-faint)]">Posted anonymously by @tag</span>
+        </div>
+
+        {userTips.length === 0 ? (
           <div className="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-muted)]">
-            No tips match this hub and layover constraint. Try increasing the layover window.
+            No traveller tips match this stop and time window yet.
           </div>
         ) : (
-          filtered.map((tip) => (
+          userTips.map((tip) => (
             <article
               key={tip.tipId}
-              className="depth relative flex flex-wrap items-start justify-between gap-4 rounded-[16px] bg-[var(--color-surface)] p-5 border-l-4 border-l-[var(--color-accent-3)]"
+              className="depth relative flex flex-wrap items-start justify-between gap-4 rounded-[16px] bg-[var(--color-surface)] p-5 border-l-4 border-l-[var(--color-accent)]"
             >
               <div className="space-y-1.5 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                  <span className="inline-flex items-center gap-1 font-semibold uppercase text-[var(--color-accent-3)]">
+                  <span className="inline-flex items-center gap-1 font-semibold uppercase text-[var(--color-accent)]">
                     <MapPin className="size-3" /> {tip.locationName}
                   </span>
                   <span className="rounded bg-[var(--color-surface-2)] px-2 py-0.5 capitalize text-[var(--color-muted)]">
                     {tip.category}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[var(--color-faint)]">
-                    <Clock className="size-3" /> {tip.estimatedMinutesNeeded}m needed
+                    <Clock className="size-3" /> {tip.estimatedMinutesNeeded} min
                   </span>
                 </div>
                 <p className="text-sm font-semibold text-[var(--color-fg)]">{tip.title}</p>
                 <p className="text-sm text-[var(--color-muted)] leading-relaxed">{tip.description}</p>
                 <p className="font-mono text-[11px] text-[var(--color-faint)]">
-                  Observed by {tip.authorName} · {tip.lastObservedAt}
+                  {tip.authorName} · {tip.lastObservedAt}
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleUpvote(tip.tipId)}
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
-              >
-                <ThumbsUp className="size-3.5" />
-                <span>{tip.helpfulCount}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleUpvote(tip.tipId)}
+                  aria-label="Mark tip helpful"
+                  className={`inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] ${
+                    poppedTipId === tip.tipId ? 'animate-like-pop border-[var(--color-accent)] text-[var(--color-accent)]' : ''
+                  }`}
+                >
+                  <ThumbsUp className="size-3.5" />
+                  <span>{tip.helpfulCount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDislike(tip.tipId)}
+                  disabled={votedDownIds.includes(tip.tipId)}
+                  title="Flag inaccurate or outdated tip"
+                  aria-label="Not helpful"
+                  className="inline-flex items-center rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] p-1.5 text-[var(--color-faint)] hover:border-[var(--color-danger)]/50 hover:text-[var(--color-danger)] disabled:opacity-40"
+                >
+                  <ThumbsDown className="size-3.5" />
+                </button>
+              </div>
             </article>
           ))
         )}
-      </div>
+      </section>
 
+      {/* External official transit & station resources */}
+      {externalLinks.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--color-fg)]">
+              External transit links ({externalLinks.length})
+            </h2>
+            <span className="font-mono text-[11px] text-[var(--color-faint)]">Third-party sites</span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {externalLinks.map((ext) => (
+              <a
+                key={ext.tipId}
+                href={ext.externalUrl || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="depth relative flex items-start justify-between gap-3 rounded-[14px] bg-[var(--color-surface)] p-4 hover:border-[var(--color-accent)] transition-colors"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <span className="rounded bg-[var(--color-accent-3)]/15 px-1.5 py-0.5 text-[var(--color-accent-3)] font-semibold">
+                      External link
+                    </span>
+                    <span className="text-[var(--color-faint)]">{ext.authorName}</span>
+                  </div>
+                  <p className="text-sm font-semibold text-[var(--color-fg)]">{ext.title}</p>
+                  <p className="text-xs text-[var(--color-muted)]">{ext.description}</p>
+                </div>
+                <ExternalLink className="size-4 shrink-0 text-[var(--color-muted)] mt-1" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Share a tip */}
       <section className="depth relative rounded-[16px] bg-[var(--color-surface)] p-6 space-y-4">
-        <h2 className="text-base font-semibold text-[var(--color-fg)]">Contribute a verified transfer tip</h2>
+        <h2 className="text-base font-semibold text-[var(--color-fg)]">Share a tip</h2>
         {notice && <p className="text-xs text-[var(--color-success)]">{notice}</p>}
+        {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
         {user ? (
-          <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-[160px_120px_1fr_1fr_auto] items-end">
+          <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-[150px_110px_1fr_1fr_auto] items-end">
             <div>
               <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Category</label>
               <select
@@ -234,9 +358,10 @@ export function HubsPage() {
             <div>
               <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Title</label>
               <input
+                required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Charging sockets at PF 2"
+                placeholder="e.g. Power outlets at Platform 2"
                 className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
               />
             </div>
@@ -244,9 +369,10 @@ export function HubsPage() {
             <div>
               <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">Details</label>
               <input
+                required
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="Near upper waiting hall..."
+                placeholder="Near the upper waiting hall entrance..."
                 className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
               />
             </div>
@@ -255,15 +381,15 @@ export function HubsPage() {
               type="submit"
               className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-[var(--color-on-accent)] hover:brightness-105"
             >
-              <Plus className="size-4" /> Post tip
+              <Plus className="size-4" /> Share tip
             </button>
           </form>
         ) : (
           <p className="text-sm text-[var(--color-muted)]">
-            <Link to="/auth" className="text-[var(--color-accent)] underline">
+            <Link to="/auth" className="font-semibold text-[var(--color-accent)] underline">
               Sign in
             </Link>{' '}
-            to contribute local transfer tips.
+            to share a tip.
           </p>
         )}
       </section>

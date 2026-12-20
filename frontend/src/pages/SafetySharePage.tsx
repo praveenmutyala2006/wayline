@@ -28,19 +28,19 @@ export function SafetySharePage() {
         to="/plan"
         className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--color-muted)] hover:text-[var(--color-fg)]"
       >
-        <ArrowLeft className="size-3.5" /> Back to Planner
+        <ArrowLeft className="size-3.5" /> Back to my trips
       </Link>
 
       <div className="depth relative rounded-[18px] bg-[var(--color-surface)] p-6 space-y-4">
         <div className="flex items-center gap-2 text-[var(--color-success)]">
           <ShieldCheck className="size-5" />
           <p className="font-mono text-xs uppercase tracking-[0.08em] font-semibold">
-            Friends & Family Safety Corridor
+            Shared trip link
           </p>
         </div>
 
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--color-fg)]">
-          Live Transit Checkpoints (Read-Only)
+          Live stops (view only)
         </h1>
 
         {error ? (
@@ -71,7 +71,7 @@ export function SafetySharePage() {
             </div>
 
             <p className="text-xs text-[var(--color-muted)]">
-              Privacy protection: This link shows only transit hub checkpoints for trusted friends & family. Personal contact handles and companion identities remain masked.
+              This link shows only route stops for trusted friends and family. Personal contact details stay hidden.
             </p>
           </div>
         )}

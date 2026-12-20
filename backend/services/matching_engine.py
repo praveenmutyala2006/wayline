@@ -229,6 +229,7 @@ def find_matches_for_journey(
             continue
         if (
             effective_target.budgetMax < 5000
+            and candidate.budgetMax < 5000
             and candidate.budgetMax > effective_target.budgetMax * 2
         ):
             continue
@@ -272,11 +273,28 @@ def find_matches_for_journey(
         non_hub_segs = [s for s in shared_segments if s.matchType != "transfer_hub"]
         leg_ratio = min(1.0, len(matched_target_leg_ids) / max(1, len(effective_target.legs)))
         route_pts = round(45.0 * leg_ratio, 1)
+
+        # Measure actual departure time proximity for finer ranking
+        min_dep_diff = effective_tol
+        for leg_a in effective_target.legs:
+            for leg_b in candidate.legs:
+                if leg_a.mode == leg_b.mode:
+                    diff = abs(_to_minutes(leg_a.departureTime) - _to_minutes(leg_b.departureTime))
+                    if diff < min_dep_diff:
+                        min_dep_diff = diff
+
         exact_count = sum(1 for s in non_hub_segs if s.matchType == "exact_service")
-        time_pts = 25.0 if exact_count > 0 else (20.0 if non_hub_segs else 12.0)
+        if exact_count > 0:
+            time_pts = round(25.0 - min(5.0, min_dep_diff * 0.2), 1)
+        elif non_hub_segs:
+            closeness = max(0.0, 1.0 - (min_dep_diff / max(1, effective_tol)))
+            time_pts = round(14.0 + 9.0 * closeness, 1)
+        else:
+            time_pts = 11.0
+
         mode_pts = 15.0 if non_hub_segs else 5.0
         has_transfer_evidence = bool(transfer_hubs) or len(matched_target_leg_ids) >= 2
-        transfer_pts = 15.0 if has_transfer_evidence else 8.0
+        transfer_pts = 15.0 if (bool(transfer_hubs) and len(matched_target_leg_ids) >= 2) else (12.0 if has_transfer_evidence else 7.0)
         total_score = int(round(route_pts + time_pts + mode_pts + transfer_pts))
 
         breakdown = [
@@ -285,37 +303,39 @@ def find_matches_for_journey(
                 label="Route overlap",
                 score=route_pts,
                 maxScore=45,
-                detail=f"{len(matched_target_leg_ids)} of {len(effective_target.legs)} legs shared",
+                detail=f"{len(matched_target_leg_ids)} of {len(effective_target.legs)} legs match",
             ),
             RuleBreakdownItem(
                 key="time",
-                label="Time fit",
+                label="Time match",
                 score=time_pts,
                 maxScore=25,
-                detail="Same service window" if exact_count > 0 else "Within ±45m tolerance",
+                detail=f"Same service · {min_dep_diff}m apart" if exact_count > 0 else f"{min_dep_diff}m apart",
             ),
             RuleBreakdownItem(
                 key="mode",
-                label="Same mode",
+                label="Transport mode",
                 score=mode_pts,
                 maxScore=15,
-                detail="Modes kept strictly separate",
+                detail="Same transport mode",
             ),
             RuleBreakdownItem(
                 key="transfer",
-                label="Transfer fit",
+                label="Transfer point",
                 score=transfer_pts,
                 maxScore=15,
-                detail="Shared transfer hub or multi-leg handoff" if has_transfer_evidence else "Single-leg overlap",
+                detail="Shared transfer stop" if has_transfer_evidence else "Single leg match",
             ),
         ]
 
+        public_handle = candidate.publicHandle or candidate.travellerName
         results.append(
             MatchResult(
                 matchId=f"match_{effective_target.journeyId}_{candidate.journeyId}",
                 otherJourneyId=candidate.journeyId,
                 otherUserId=candidate.userId,
-                otherTravellerName=candidate.travellerName,
+                otherTravellerName=public_handle,
+                otherPublicHandle=public_handle,
                 otherTravellerTag=candidate.travellerTag,
                 otherOrigin=candidate.origin,
                 otherDestination=candidate.destination,
@@ -329,7 +349,14 @@ def find_matches_for_journey(
         )
 
     results.sort(key=lambda r: (r.matchScore, sum(s.estimatedMinutes for s in r.sharedSegments)), reverse=True)
-    return results
+    # Keep best match per otherUserId so duplicate saved trips don't clutter results
+    deduped: list[MatchResult] = []
+    seen_users: set[str] = set()
+    for r in results:
+        if r.otherUserId not in seen_users:
+            seen_users.add(r.otherUserId)
+            deduped.append(r)
+    return deduped
 
 
 def compute_transfer_layovers(journey: Journey, delay_minutes: int = 0) -> list[dict]:

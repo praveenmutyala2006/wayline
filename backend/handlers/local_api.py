@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from datetime import date
 import os
+import random
+import re
 from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +13,7 @@ from models.schemas import (
     ChatMessageCreate,
     ConnectionCreate,
     ConnectionUpdate,
+    GoogleAuthRequest,
     JourneyCreate,
     TravelTipCreate,
     UserLogin,
@@ -73,23 +77,102 @@ def require_user(
     return user
 
 
+_HANDLE_ADJECTIVES = ["anon", "guest"]
+_HANDLE_NOUNS = [
+    "otter", "falcon", "lynx", "panda", "fox", "koala", "heron", "finch", "crane", "deer",
+]
+
+
+def _validate_dob_18_plus(dob_str: str) -> int:
+    try:
+        born = date.fromisoformat(dob_str.strip())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Enter a valid date of birth (YYYY-MM-DD).") from exc
+    today = date.today()
+    if born > today:
+        raise HTTPException(status_code=400, detail="Date of birth cannot be in the future.")
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < 18:
+        raise HTTPException(status_code=400, detail="You must be 18 or older to use Wayline.")
+    return age
+
+
+def _validate_tip_text(title: str, description: str) -> None:
+    t = title.strip()
+    d = description.strip()
+    if len(t) < 5 or len(d) < 12:
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a clear title (5+ chars) and helpful details (12+ chars).",
+        )
+    combined = f"{t} {d}".lower()
+    words = [w for w in re.findall(r"[a-z]{2,}", combined)]
+    if len(words) < 3:
+        raise HTTPException(
+            status_code=400,
+            detail="Please write a genuine tip using real words so other travellers can understand it.",
+        )
+    alpha_chars = re.sub(r"[^a-z]", "", combined)
+    if alpha_chars:
+        vowels = sum(1 for c in alpha_chars if c in "aeiouy")
+        if vowels / len(alpha_chars) < 0.18:
+            raise HTTPException(
+                status_code=400,
+                detail="Tip text looks like random characters. Please write a clear description.",
+            )
+    if re.search(r"(.)\1{4,}", combined) or re.search(r"[bcdfghjklmnpqrstvwxz]{6,}", combined):
+        raise HTTPException(
+            status_code=400,
+            detail="Tip text looks like random characters. Please write a clear description.",
+        )
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "wayline-api", "storage": "sqlite"}
 
 
+@app.get("/auth/suggest-handle")
+def suggest_handle():
+    suggestions = []
+    for _ in range(3):
+        adj = random.choice(_HANDLE_ADJECTIVES)
+        noun = random.choice(_HANDLE_NOUNS)
+        num = random.randint(10, 99)
+        suggestions.append(f"@{adj}_{noun}{num}")
+    return {"suggestions": suggestions}
+
+
 @app.post("/auth/signup", status_code=201)
 def signup(payload: UserSignup):
+    if payload.dob:
+        computed_age = _validate_dob_18_plus(payload.dob)
+        payload = payload.model_copy(update={"age": computed_age})
     if not payload.confirmAdult or payload.age < 18:
-        raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
+        raise HTTPException(status_code=400, detail="You must be 18 or older to use Wayline.")
     if len(payload.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
     if not payload.safeContact.strip():
-        raise HTTPException(status_code=400, detail="Provide a safe contact handle (e.g. Telegram or campus meetup note).")
+        raise HTTPException(status_code=400, detail="Provide a contact handle.")
     try:
         return get_store().signup_user(payload).model_dump()
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/auth/google")
+def google_auth(payload: GoogleAuthRequest):
+    age = _validate_dob_18_plus(payload.dob)
+    db = get_store()
+    if hasattr(db, "google_auth_user"):
+        return db.google_auth_user(
+            email=payload.email,
+            display_name=payload.displayName,
+            age=age,
+            public_handle=payload.publicHandle,
+            safe_contact=payload.safeContact,
+        ).model_dump()
+    raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
 
 
 @app.post("/auth/login")
@@ -118,11 +201,12 @@ def create_journey(
     if not payload.confirmAdult:
         raise HTTPException(status_code=400, detail="Adult-only (18+) confirmation required.")
     if not payload.legs:
-        raise HTTPException(status_code=400, detail="Journey must include at least one leg.")
+        raise HTTPException(status_code=400, detail="Trip must include at least one leg.")
     secured_payload = payload.model_copy(
         update={
             "userId": user.userId,
             "travellerName": user.displayName,
+            "publicHandle": user.publicHandle,
             "travellerTag": user.travellerTag,
         }
     )
@@ -151,11 +235,12 @@ def update_journey(
     if not existing:
         raise HTTPException(status_code=404, detail="Journey not found")
     if existing.userId != user.userId:
-        raise HTTPException(status_code=403, detail="Not authorized to edit this journey.")
+        raise HTTPException(status_code=403, detail="Not authorized to edit this trip.")
     secured_payload = payload.model_copy(
         update={
             "userId": user.userId,
             "travellerName": user.displayName,
+            "publicHandle": user.publicHandle,
             "travellerTag": user.travellerTag,
         }
     )
@@ -233,13 +318,22 @@ def create_connection(
 ):
     if payload.receiverId == user.userId:
         raise HTTPException(status_code=400, detail="Cannot connect with yourself.")
+    db = get_store()
+    rec_handle = (
+        db.get_user_public_handle(payload.receiverId)
+        if hasattr(db, "get_user_public_handle")
+        else payload.receiverName
+    )
     secured_payload = payload.model_copy(
         update={
             "requesterId": user.userId,
-            "requesterName": user.displayName,
+            "requesterName": user.publicHandle,
+            "receiverName": rec_handle,
         }
     )
-    conn = get_store().create_connection(secured_payload)
+    conn = db.create_connection(secured_payload)
+    conn.requesterHandle = user.publicHandle
+    conn.receiverHandle = rec_handle
     return conn.model_dump()
 
 
@@ -267,12 +361,15 @@ def update_connection(
     conn = db.update_connection(connection_id, payload.status)
     if not conn:
         raise HTTPException(status_code=404, detail="Connection not found")
-    # Return mutual-consent peerSafeContact if accepted
+    # Return mutual-consent peerSafeContact & peerDisplayName if accepted
     if conn.status == "accepted":
         peer_id = conn.receiverId if conn.requesterId == user.userId else conn.requesterId
         conn.peerSafeContact = db.get_safe_contact(peer_id)
+        if hasattr(db, "get_user_display_name"):
+            conn.peerDisplayName = db.get_user_display_name(peer_id)
     else:
         conn.peerSafeContact = None
+        conn.peerDisplayName = None
     return conn.model_dump()
 
 
@@ -313,10 +410,13 @@ def create_tip(
     payload: TravelTipCreate,
     user: UserPublic = Depends(require_user),
 ):
+    _validate_tip_text(payload.title, payload.description)
     secured = payload.model_copy(
         update={
             "authorId": user.userId,
-            "authorName": user.displayName,
+            "authorName": user.publicHandle,
+            "sourceType": "user",
+            "externalUrl": None,
         }
     )
     tip = get_store().create_tip(secured)
@@ -329,6 +429,17 @@ def vote_tip_helpful(tip_id: str):
     if not tip:
         raise HTTPException(status_code=404, detail="Tip not found")
     return tip.model_dump()
+
+
+@app.post("/tips/{tip_id}/dislike")
+def dislike_tip(tip_id: str):
+    db = get_store()
+    if hasattr(db, "dislike_tip"):
+        res = db.dislike_tip(tip_id)
+        if not res:
+            raise HTTPException(status_code=404, detail="Tip not found")
+        return res
+    return {"tipId": tip_id, "removed": False}
 
 
 @app.get("/connections/{connection_id}/messages")

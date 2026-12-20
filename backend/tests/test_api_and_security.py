@@ -198,7 +198,9 @@ def test_mutual_consent_privacy_lock_and_block(tmp_path: Path):
     assert acc.json()["peerSafeContact"] is not None
 
     aarav_conns = client.get("/connections", headers={"Authorization": f"Bearer {aarav['token']}"}).json()
-    assert "@ananya_nair" in aarav_conns[0]["peerSafeContact"]
+    assert "@anon_falcon" in aarav_conns[0]["peerSafeContact"]
+    assert "Ananya Nair" not in ananya_match["otherTravellerName"]
+    assert ananya_match["otherTravellerName"] == "@anon_falcon"
 
     # Disconnect revokes contact immediately
     disc = client.patch(
@@ -403,3 +405,80 @@ def test_unique_handle_blind_profile_and_step3_filters(tmp_path: Path):
     jid = j_res.json()["journeyId"]
     matches = client.get(f"/journeys/{jid}/matches", headers={"Authorization": f"Bearer {tok}"}).json()
     assert matches == []
+
+
+def test_tip_validation_and_dislike_autohide(tmp_path: Path):
+    client = _client(tmp_path)
+    user = client.post("/auth/login", json={"email": "aarav@wayline.demo", "password": "wayline-demo-2026"}).json()
+    hdrs = {"Authorization": f"Bearer {user['token']}"}
+
+    # Gibberish should be rejected
+    bad = client.post(
+        "/tips",
+        headers=hdrs,
+        json={
+            "locationId": "paris",
+            "locationName": "Paris",
+            "category": "food",
+            "title": "ihkabsjnsd",
+            "description": "kjhsdfkjhdsf kjhdfsjkhdf",
+            "authorId": "ignored",
+            "authorName": "ignored",
+            "lastObservedAt": "2026-12-20",
+            "estimatedMinutesNeeded": 10,
+        },
+    )
+    assert bad.status_code == 400
+
+    # Valid tip should be created with anonymous @tag
+    good = client.post(
+        "/tips",
+        headers=hdrs,
+        json={
+            "locationId": "paris",
+            "locationName": "Paris",
+            "category": "food",
+            "title": "Bakery near Hall 2 exit",
+            "description": "Open from 6am with quick sandwiches and coffee.",
+            "authorId": "ignored",
+            "authorName": "ignored",
+            "lastObservedAt": "2026-12-20",
+            "estimatedMinutesNeeded": 10,
+        },
+    )
+    assert good.status_code == 201
+    tip = good.json()
+    assert tip["authorName"] == "@anon_otter"
+    assert "dislikeCount" not in tip
+
+    # Starts with 1 like; 1 dislike is > 60% of 1 (1 > 0.6), so auto-removed
+    dis = client.post(f"/tips/{tip['tipId']}/dislike")
+    assert dis.status_code == 200
+    assert dis.json()["removed"] is True
+
+    remaining = client.get("/tips?location=paris").json()
+    assert all(t["tipId"] != tip["tipId"] for t in remaining)
+
+
+def test_handle_suggestions_and_google_dob_gate(tmp_path: Path):
+    client = _client(tmp_path)
+    res = client.get("/auth/suggest-handle")
+    assert res.status_code == 200
+    suggestions = res.json()["suggestions"]
+    assert len(suggestions) == 3
+    assert all(s.startswith("@anon_") or s.startswith("@guest_") for s in suggestions)
+
+    # Under-18 DOB must be rejected on Google sign-in
+    minor_g = client.post(
+        "/auth/google",
+        json={"email": "teen@gmail.com", "displayName": "Teen", "dob": "2012-05-01"},
+    )
+    assert minor_g.status_code == 400
+
+    # Adult DOB succeeds and assigns an anonymous @tag
+    adult_g = client.post(
+        "/auth/google",
+        json={"email": "traveller@gmail.com", "displayName": "Kiran Rao", "dob": "2000-04-15"},
+    )
+    assert adult_g.status_code == 200
+    assert adult_g.json()["user"]["publicHandle"].startswith("@")

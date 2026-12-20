@@ -148,6 +148,11 @@ class SQLiteStore:
                 "ALTER TABLE users ADD COLUMN age INTEGER NOT NULL DEFAULT 18",
                 "ALTER TABLE users ADD COLUMN gender TEXT NOT NULL DEFAULT ''",
                 "ALTER TABLE journeys ADD COLUMN constraintsJson TEXT NOT NULL DEFAULT '{}'",
+                "ALTER TABLE journeys ADD COLUMN publicHandle TEXT NOT NULL DEFAULT '@traveller'",
+                "ALTER TABLE tips ADD COLUMN dislikeCount INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE tips ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE tips ADD COLUMN sourceType TEXT NOT NULL DEFAULT 'user'",
+                "ALTER TABLE tips ADD COLUMN externalUrl TEXT",
             ):
                 try:
                     conn.execute(stmt)
@@ -207,11 +212,11 @@ class SQLiteStore:
             u_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if u_count == 0:
                 demo_users = [
-                    ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@aarav", "B.Tech · Amritapuri", "Telegram: @aarav_sharma · Meet near Kochi Gate 1"),
-                    ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@ananya", "B.Tech CSE · Amritapuri", "Telegram: @ananya_nair · Ernakulam South Waiting Hall"),
-                    ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@rohan", "M.Tech · Kollam", "Email: rohan.menon@campus.edu · Coach B2"),
-                    ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@meera", "Solo Traveller · Alappuzha", "Telegram: @meera_k · KSRTC Feeder Stop"),
-                    ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@karthik", "Student · Amritapuri", "Telegram: @karthik_v · Kayamkulam West Gate"),
+                    ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@anon_otter", "Frequent rail & air traveller", "Telegram: @anon_otter · Meet near Gate 1"),
+                    ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@anon_falcon", "Intercity commuter", "Telegram: @anon_falcon · Main Waiting Hall"),
+                    ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@anon_lynx", "Regional rail traveller", "Email: anon_lynx@wayline.demo · Coach B2"),
+                    ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@anon_panda", "Solo traveller", "Telegram: @anon_panda · Feeder Stop"),
+                    ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@anon_fox", "Local commuter", "Telegram: @anon_fox · West Gate"),
                 ]
                 pw_hash = self._hash_password("wayline-demo-2026")
                 now_iso = datetime.now(timezone.utc).isoformat()
@@ -229,14 +234,15 @@ class SQLiteStore:
                     conn.execute(
                         """
                         INSERT INTO journeys (
-                            journeyId, userId, travellerName, travellerTag,
+                            journeyId, userId, travellerName, publicHandle, travellerTag,
                             origin, destination, travelDate, confirmAdult, status, legsJson
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             j.journeyId,
                             j.userId,
                             j.travellerName,
+                            j.publicHandle,
                             j.travellerTag,
                             j.origin,
                             j.destination,
@@ -254,8 +260,8 @@ class SQLiteStore:
                         INSERT INTO tips (
                             tipId, locationId, locationName, category, title,
                             description, authorId, authorName, lastObservedAt,
-                            helpfulCount, estimatedMinutesNeeded
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            helpfulCount, estimatedMinutesNeeded, sourceType, externalUrl
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             t.tipId,
@@ -269,6 +275,8 @@ class SQLiteStore:
                             t.lastObservedAt,
                             t.helpfulCount,
                             t.estimatedMinutesNeeded,
+                            t.sourceType,
+                            t.externalUrl,
                         ),
                     )
 
@@ -344,6 +352,52 @@ class SQLiteStore:
             )
             return AuthResponse(token=token, user=user_pub)
 
+    def google_auth_user(self, email: str, display_name: str, age: int, public_handle: Optional[str] = None, safe_contact: Optional[str] = None) -> AuthResponse:
+        norm_email = email.strip().lower()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
+            if row:
+                handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{norm_email.split('@')[0]}"
+                user_pub = UserPublic(
+                    userId=row["userId"],
+                    email=row["email"],
+                    displayName=row["displayName"],
+                    publicHandle=handle,
+                    travellerTag=row["travellerTag"],
+                    safeContact=row["safeContact"],
+                )
+            else:
+                uid = f"user_{uuid.uuid4().hex[:8]}"
+                raw_h = (public_handle or f"anon_{norm_email.split('@')[0][:8]}").strip().lstrip("@").lower()
+                handle = f"@{raw_h}"
+                if conn.execute("SELECT userId FROM users WHERE publicHandle = ?", (handle,)).fetchone():
+                    handle = f"@{raw_h}_{secrets.token_hex(2)}"
+                pw_hash = self._hash_password(secrets.token_hex(16))
+                now_iso = datetime.now(timezone.utc).isoformat()
+                contact = (safe_contact or norm_email).strip()
+                conn.execute(
+                    """
+                    INSERT INTO users (userId, email, passwordHash, displayName, publicHandle, travellerTag, safeContact, age, gender, isAdultConfirmed, createdAt)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 1, ?)
+                    """,
+                    (uid, norm_email, pw_hash, display_name.strip(), handle, "Google-verified traveller", contact, age, now_iso),
+                )
+                user_pub = UserPublic(
+                    userId=uid,
+                    email=norm_email,
+                    displayName=display_name.strip(),
+                    publicHandle=handle,
+                    travellerTag="Google-verified traveller",
+                    safeContact=contact,
+                )
+            token = self._issue_token(user_pub)
+            expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+            conn.execute(
+                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                (token, user_pub.userId, expires),
+            )
+            return AuthResponse(token=token, user=user_pub)
+
     def get_user_by_token(self, token: str) -> Optional[UserPublic]:
         with self._connect() as conn:
             row = conn.execute(
@@ -371,13 +425,29 @@ class SQLiteStore:
             row = conn.execute("SELECT safeContact FROM users WHERE userId = ?", (user_id,)).fetchone()
             return row["safeContact"] if row else None
 
+    def get_user_public_handle(self, user_id: str) -> str:
+        with self._connect() as conn:
+            row = conn.execute("SELECT publicHandle, email FROM users WHERE userId = ?", (user_id,)).fetchone()
+            if not row:
+                return "@traveller"
+            return row["publicHandle"] or f"@{row['email'].split('@')[0]}"
+
+    def get_user_display_name(self, user_id: str) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT displayName FROM users WHERE userId = ?", (user_id,)).fetchone()
+            return row["displayName"] if row else None
+
     def _row_to_journey(self, row: sqlite3.Row) -> Journey:
         raw_c = row["constraintsJson"] if "constraintsJson" in row.keys() and row["constraintsJson"] else "{}"
         c = json.loads(raw_c)
+        pub_handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else "@traveller"
+        if pub_handle == "@traveller" and row["travellerName"].startswith("@"):
+            pub_handle = row["travellerName"]
         return Journey(
             journeyId=row["journeyId"],
             userId=row["userId"],
             travellerName=row["travellerName"],
+            publicHandle=pub_handle,
             travellerTag=row["travellerTag"],
             origin=row["origin"],
             destination=row["destination"],
@@ -428,14 +498,15 @@ class SQLiteStore:
             conn.execute(
                 """
                 INSERT INTO journeys (
-                    journeyId, userId, travellerName, travellerTag,
+                    journeyId, userId, travellerName, publicHandle, travellerTag,
                     origin, destination, travelDate, confirmAdult, status, legsJson, constraintsJson
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     journey.journeyId,
                     journey.userId,
                     journey.travellerName,
+                    journey.publicHandle,
                     journey.travellerTag,
                     journey.origin,
                     journey.destination,
@@ -578,24 +649,31 @@ class SQLiteStore:
                 rows = conn.execute("SELECT * FROM connections ORDER BY rowid DESC").fetchall()
             results: list[Connection] = []
             for r in rows:
+                req_handle = self.get_user_public_handle(r["requesterId"])
+                rec_handle = self.get_user_public_handle(r["receiverId"])
                 peer_contact: Optional[str] = None
-                # Strict mutual-consent privacy lock: only reveal safeContact when ACCEPTED
+                peer_name: Optional[str] = None
+                # Strict mutual-consent privacy lock: only reveal real name & safeContact when ACCEPTED
                 if r["status"] == "accepted" and user_id:
                     peer_id = r["receiverId"] if r["requesterId"] == user_id else r["requesterId"]
                     peer_contact = self.get_safe_contact(peer_id)
+                    peer_name = self.get_user_display_name(peer_id)
                 results.append(
                     Connection(
                         connectionId=r["connectionId"],
                         requesterId=r["requesterId"],
-                        requesterName=r["requesterName"],
+                        requesterName=req_handle,
+                        requesterHandle=req_handle,
                         receiverId=r["receiverId"],
-                        receiverName=r["receiverName"],
+                        receiverName=rec_handle,
+                        receiverHandle=rec_handle,
                         journeyId=r["journeyId"],
                         targetJourneyId=r["targetJourneyId"],
                         matchedSegment=json.loads(r["matchedSegmentJson"]),
                         status=r["status"],
                         createdAt=r["createdAt"],
                         peerSafeContact=peer_contact,
+                        peerDisplayName=peer_name,
                     )
                 )
             return results
@@ -636,7 +714,7 @@ class SQLiteStore:
         max_minutes: Optional[int] = None,
     ) -> list[TravelTip]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM tips").fetchall()
+            rows = conn.execute("SELECT * FROM tips WHERE COALESCE(isHidden, 0) = 0").fetchall()
         items = [
             TravelTip(
                 tipId=r["tipId"],
@@ -650,6 +728,8 @@ class SQLiteStore:
                 lastObservedAt=r["lastObservedAt"],
                 helpfulCount=r["helpfulCount"],
                 estimatedMinutesNeeded=r["estimatedMinutesNeeded"],
+                sourceType=r["sourceType"] if "sourceType" in r.keys() and r["sourceType"] else "user",
+                externalUrl=r["externalUrl"] if "externalUrl" in r.keys() else None,
             )
             for r in rows
         ]
@@ -660,7 +740,7 @@ class SQLiteStore:
             items = [t for t in items if t.category == category]
         if max_minutes is not None:
             items = [t for t in items if t.estimatedMinutesNeeded <= max_minutes]
-        items.sort(key=lambda t: (t.helpfulCount, t.lastObservedAt), reverse=True)
+        items.sort(key=lambda t: (t.sourceType == "user", t.helpfulCount, t.lastObservedAt), reverse=True)
         return items
 
     def create_tip(self, payload: TravelTipCreate) -> TravelTip:
@@ -675,8 +755,8 @@ class SQLiteStore:
                 INSERT INTO tips (
                     tipId, locationId, locationName, category, title,
                     description, authorId, authorName, lastObservedAt,
-                    helpfulCount, estimatedMinutesNeeded
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    helpfulCount, estimatedMinutesNeeded, sourceType, externalUrl
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tip.tipId,
@@ -690,6 +770,8 @@ class SQLiteStore:
                     tip.lastObservedAt,
                     tip.helpfulCount,
                     tip.estimatedMinutesNeeded,
+                    tip.sourceType,
+                    tip.externalUrl,
                 ),
             )
         return tip
@@ -700,7 +782,7 @@ class SQLiteStore:
                 "UPDATE tips SET helpfulCount = helpfulCount + 1 WHERE tipId = ?",
                 (tip_id,),
             )
-            row = conn.execute("SELECT * FROM tips WHERE tipId = ?", (tip_id,)).fetchone()
+            row = conn.execute("SELECT * FROM tips WHERE tipId = ? AND COALESCE(isHidden, 0) = 0", (tip_id,)).fetchone()
             if not row:
                 return None
             return TravelTip(
@@ -715,7 +797,23 @@ class SQLiteStore:
                 lastObservedAt=row["lastObservedAt"],
                 helpfulCount=row["helpfulCount"],
                 estimatedMinutesNeeded=row["estimatedMinutesNeeded"],
+                sourceType=row["sourceType"] if "sourceType" in row.keys() and row["sourceType"] else "user",
+                externalUrl=row["externalUrl"] if "externalUrl" in row.keys() else None,
             )
+
+    def dislike_tip(self, tip_id: str) -> Optional[dict]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT helpfulCount, COALESCE(dislikeCount, 0) AS dc FROM tips WHERE tipId = ?", (tip_id,)).fetchone()
+            if not row:
+                return None
+            new_dc = int(row["dc"]) + 1
+            likes = int(row["helpfulCount"])
+            should_hide = (likes > 0 and new_dc > likes * 0.6) or (likes == 0 and new_dc >= 2)
+            conn.execute(
+                "UPDATE tips SET dislikeCount = ?, isHidden = ? WHERE tipId = ?",
+                (new_dc, 1 if should_hide else 0, tip_id),
+            )
+            return {"tipId": tip_id, "removed": should_hide}
 
     def list_messages(self, connection_id: str) -> list[ChatMessage]:
         with self._connect() as conn:

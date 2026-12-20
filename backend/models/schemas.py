@@ -34,7 +34,8 @@ class JourneyLeg(BaseModel):
 class JourneyCreate(BaseModel):
     userId: str
     travellerName: str
-    travellerTag: str = "Student Traveller"
+    publicHandle: str = "@traveller"
+    travellerTag: str = "Traveller"
     origin: str
     destination: str
     travelDate: str  # YYYY-MM-DD
@@ -80,6 +81,7 @@ class MatchResult(BaseModel):
     otherJourneyId: str
     otherUserId: str
     otherTravellerName: str
+    otherPublicHandle: str = "@traveller"
     otherTravellerTag: str
     otherOrigin: str
     otherDestination: str
@@ -103,9 +105,12 @@ class ConnectionCreate(BaseModel):
 
 class Connection(ConnectionCreate):
     connectionId: str
+    requesterHandle: str = "@traveller"
+    receiverHandle: str = "@traveller"
     status: ConnectionStatus = "pending"
     createdAt: str
     peerSafeContact: Optional[str] = None
+    peerDisplayName: Optional[str] = None
 
 
 class ConnectionUpdate(BaseModel):
@@ -143,6 +148,8 @@ class TravelTipCreate(BaseModel):
     authorName: str
     lastObservedAt: str
     estimatedMinutesNeeded: int = 15
+    sourceType: Literal["user", "external"] = "user"
+    externalUrl: Optional[str] = None
 
 
 class TravelTip(TravelTipCreate):
@@ -161,11 +168,20 @@ class UserSignup(BaseModel):
     password: str
     displayName: str
     publicHandle: Optional[str] = None
-    travellerTag: str = "Student Traveller"
+    travellerTag: str = "Traveller"
     safeContact: str
     confirmAdult: bool = False
     age: int = 18
+    dob: Optional[str] = None
     gender: Optional[str] = None
+
+
+class GoogleAuthRequest(BaseModel):
+    email: str
+    displayName: str
+    dob: str
+    publicHandle: Optional[str] = None
+    safeContact: Optional[str] = None
 
 
 class UserLogin(BaseModel):

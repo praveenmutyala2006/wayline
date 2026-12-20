@@ -155,3 +155,22 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Tactile micro-interactions for buttons & controls */
+button:not(:disabled),
+a[role="button"] {
+  transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), filter 160ms var(--ease-out);
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+@keyframes like-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.26) rotate(-8deg); }
+  75% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+.animate-like-pop {
+  animation: like-pop 380ms var(--ease-out);
+}

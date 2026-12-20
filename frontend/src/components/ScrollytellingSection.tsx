@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { gsap, prefersReduced, useGSAP } from '../lib/gsap';
 import CountUp from './motion/CountUp';
 import SplitText from './motion/SplitText';
@@ -7,33 +8,33 @@ const RULES = [
   {
     key: 'route',
     index: '01',
-    title: '3 of 3 shared corridor legs match',
+    title: 'Shared route legs match',
     tag: 'Route overlap · 45 pts',
-    body: 'Hyderabad → Kochi (Flight 6E-642) and Kochi → Kayamkulam (Train 16305-ERS) align in direction and corridor even though final destinations differ.',
+    body: 'Hyderabad → Kochi (Flight 6E-642) and Kochi → Kayamkulam (Train 16305-ERS) follow the same route in the same direction, even though final stops differ.',
     highlights: ['a-0', 'a-1', 'b-0', 'b-1'],
   },
   {
     key: 'time',
     index: '02',
-    title: 'Departure windows within 15 min',
-    tag: 'Time fit · 25 pts',
-    body: 'Departure and arrival windows overlap inside the 90-minute tolerance window so waiting at Kochi or Kayamkulam stays predictable.',
+    title: 'Departure times line up',
+    tag: 'Time match · 25 pts',
+    body: 'Departure times fall within a comfortable waiting window so neither person has to wait long at the station.',
     highlights: ['a-0', 'b-0'],
   },
   {
     key: 'mode',
     index: '03',
-    title: 'Flight + Train matched separately',
-    tag: 'Same mode · 15 pts',
-    body: 'Multi-modal integrity prevents a flight leg from ever being merged with a train or bus leg. Each mode is scored independently.',
+    title: 'Same transport mode',
+    tag: 'Transport mode · 15 pts',
+    body: 'Flights are matched with flights and trains with trains, so two different modes are never combined into one shared leg.',
     highlights: ['a-0', 'a-1', 'b-0', 'b-1'],
   },
   {
     key: 'transfer',
     index: '04',
-    title: 'Meet at Kochi · 125 min transfer',
-    tag: 'Transfer fit · 15 pts',
-    body: 'Shared transfer hubs unlock verified station food, charging, and auto-stand tips filtered by your exact layover window.',
+    title: 'Shared transfer stop',
+    tag: 'Transfer point · 15 pts',
+    body: 'When two travellers pass through Kochi at the same time, they also see local food, charging, and transit tips that fit their layover.',
     highlights: ['a-1', 'b-1'],
   },
 ];
@@ -41,22 +42,22 @@ const RULES = [
 const DEMO_TRIPS = [
   {
     key: 'a',
-    name: 'Trip A · Aarav',
+    name: 'Trip A · @anon_otter',
     color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
-      { from: 'Kayamkulam', to: 'Amritapuri', mode: 'Auto · Final', depart: '14:45', shared: false },
+      { from: 'Kayamkulam', to: 'Kollam', mode: 'Bus · Final leg', depart: '14:45', shared: false },
     ],
   },
   {
     key: 'b',
-    name: 'Trip B · Ananya',
+    name: 'Trip B · @anon_falcon',
     color: 'var(--color-accent-2)',
     legs: [
-      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:15', shared: true },
+      { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },
       { from: 'Kochi', to: 'Kayamkulam', mode: 'Train · 16305', depart: '12:00', shared: true },
-      { from: 'Kayamkulam', to: 'Oachira', mode: 'Bus · Final', depart: '14:50', shared: false },
+      { from: 'Kayamkulam', to: 'Oachira', mode: 'Auto · Final leg', depart: '14:50', shared: false },
     ],
   },
 ];
@@ -135,7 +136,7 @@ export function ScrollytellingSection() {
           <div aria-hidden className="grid-lines absolute inset-0" />
           <div className="relative mx-auto flex h-full w-full max-w-[1180px] flex-col px-6 pt-24 pb-8">
             <div className="shrink-0 text-center">
-              <p className="text-sm font-medium text-[var(--color-accent)]">The overlap</p>
+              <p className="text-sm font-medium text-[var(--color-accent)]">Route overlap</p>
               <h2 className="mt-2 text-balance text-3xl font-semibold leading-[1.06] tracking-[-0.03em] sm:text-5xl">
                 <SplitText
                   text="Where two trips become one line"
@@ -149,14 +150,14 @@ export function ScrollytellingSection() {
                 />
               </h2>
               <p className="mx-auto mt-3 hidden max-w-xl text-sm text-[var(--color-muted)] md:block">
-                Trip A and Trip B bend toward each other at Kochi. The legs they share light up; the final split stays separate.
+                Two trips meet on the legs they share, then split toward different final destinations.
               </p>
             </div>
 
             <div className="mx-auto mt-5 flex w-full max-w-[560px] shrink-0 flex-wrap items-center justify-between gap-4 text-xs sm:text-sm">
               <p className="flex items-center gap-2 font-medium text-[var(--color-fg)]">
                 <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent)]" />
-                Trip A · Hyderabad → Amritapuri
+                Trip A · Hyderabad → Kollam
               </p>
               <p className="flex items-center gap-2 font-medium text-[var(--color-fg)]">
                 <span aria-hidden className="size-2 rounded-full bg-[var(--color-accent-2)]" />
@@ -203,12 +204,12 @@ export function ScrollytellingSection() {
             </div>
 
             <div className="caption-inner shrink-0 text-center">
-              <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-accent)]">Overlap found</p>
+              <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--color-accent)]">Match found</p>
               <p className="mt-1 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl tabular-nums">
                 <CountUp to={2} duration={0.8} className="text-[var(--color-fg)]" /> of 3 legs match ·{' '}
-                <CountUp to={85} duration={1.1} className="text-[var(--color-accent)]" />
+                <CountUp to={88} duration={1.1} className="text-[var(--color-accent)]" />
                 <span className="text-[var(--color-accent)]">%</span>{' '}
-                <span className="text-base font-normal text-[var(--color-muted)]">overlap score</span>
+                <span className="text-base font-normal text-[var(--color-muted)]">match</span>
               </p>
             </div>
           </div>
@@ -219,10 +220,10 @@ export function ScrollytellingSection() {
       <section id="scoring" className="relative scroll-mt-24 border-t border-[var(--color-line)] py-20 sm:py-28">
         <div className="mx-auto max-w-[1180px] px-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-[var(--color-accent)]">How it works</p>
+            <p className="text-sm font-medium text-[var(--color-accent)]">How matching works</p>
             <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
               <SplitText
-                text="Four rules. One reason for every point."
+                text="Four clear rules. Every score explained."
                 tag="span"
                 trigger="view"
                 splitType="words"
@@ -234,7 +235,7 @@ export function ScrollytellingSection() {
               />
             </h2>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--color-muted)]">
-              Wayline scores every candidate leg by leg without black-box AI. Hover or tap a rule to light up the exact legs it evaluates.
+              Wayline compares trips leg by leg using four straightforward checks.
             </p>
           </div>
 
@@ -244,7 +245,7 @@ export function ScrollytellingSection() {
               <div className="flex flex-col gap-6">
                 {DEMO_TRIPS.map((trip) => (
                   <div key={trip.key}>
-                    <p className="flex items-center gap-2 text-xs font-medium text-[var(--color-muted)]">
+                    <p className="flex items-center gap-2 font-mono text-xs font-medium text-[var(--color-muted)]">
                       <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: trip.color }} />
                       {trip.name}
                     </p>
@@ -255,8 +256,10 @@ export function ScrollytellingSection() {
                         return (
                           <div
                             key={id}
-                            className={`relative rounded-[12px] p-3 transition-all duration-300 ${
-                              lit ? 'bg-[var(--color-raised)] opacity-100' : 'bg-[var(--color-surface-2)] opacity-40'
+                            className={`relative rounded-[12px] border p-3 transition-all duration-300 ${
+                              lit
+                                ? 'border-[var(--color-accent)]/40 bg-[var(--color-raised)] opacity-100'
+                                : 'border-transparent bg-[var(--color-surface-2)] opacity-40'
                             }`}
                           >
                             <p className="text-[13px] font-semibold leading-tight text-[var(--color-fg)]">
@@ -276,20 +279,37 @@ export function ScrollytellingSection() {
                 ))}
               </div>
 
-              <p className="mt-4 flex items-center gap-2 text-xs text-[var(--color-faint)]">
-                <span aria-hidden className="size-1.5 rounded-full bg-[var(--color-accent)]" />
-                Lime dot marks a leg inside the shared corridor
-              </p>
-
-              <div className="mt-5 rounded-[12px] bg-[var(--color-surface-2)] p-5">
+              <div className="mt-5 rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] p-5">
                 <p className="font-mono text-xs font-medium text-[var(--color-accent)]">{currentRule.tag}</p>
                 <p className="mt-1.5 text-lg font-semibold text-[var(--color-fg)]">{currentRule.title}</p>
                 <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{currentRule.body}</p>
               </div>
             </div>
 
-            {/* Right: 4 interactive rules */}
-            <div>
+            {/* Right: Clearly interactive 4-rule selector */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="font-mono text-xs font-medium text-[var(--color-fg)]">
+                  Select a rule ({activeRule + 1} of {RULES.length})
+                </span>
+                <div className="flex items-center gap-1">
+                  {RULES.map((item, idx) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setActiveRule(idx)}
+                      className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                        idx === activeRule
+                          ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                          : 'bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:text-[var(--color-fg)]'
+                      }`}
+                    >
+                      {item.index}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <ol className="flex flex-col gap-2">
                 {RULES.map((item, idx) => {
                   const selected = idx === activeRule;
@@ -299,35 +319,43 @@ export function ScrollytellingSection() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => setActiveRule(idx)}
-                        onPointerEnter={() => setActiveRule(idx)}
-                        onFocus={() => setActiveRule(idx)}
-                        className={`flex w-full items-start gap-4 rounded-[12px] px-4 py-4 text-left transition-colors duration-200 ${
+                        className={`group flex w-full items-center justify-between gap-4 rounded-[12px] border px-4 py-4 text-left transition-all duration-200 ${
                           selected
-                            ? 'bg-[var(--color-surface-2)]'
-                            : 'bg-transparent hover:bg-[var(--color-surface-2)]/60'
+                            ? 'border-[var(--color-accent)] bg-[var(--color-surface)] shadow-xs'
+                            : 'border-[var(--color-line)] bg-[var(--color-surface)]/40 hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface)]'
                         }`}
                       >
-                        <span
-                          className={`mt-0.5 font-mono text-xs ${
-                            selected ? 'text-[var(--color-accent)]' : 'text-[var(--color-faint)]'
-                          }`}
-                        >
-                          {item.index}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-base font-semibold text-[var(--color-fg)] sm:text-lg">
-                            {item.title}
+                        <span className="flex items-start gap-3.5 min-w-0">
+                          <span
+                            className={`mt-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                              selected
+                                ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+                                : 'bg-[var(--color-surface-2)] text-[var(--color-faint)]'
+                            }`}
+                          >
+                            {item.index}
                           </span>
-                          <span className="mt-1 block font-mono text-xs text-[var(--color-muted)]">{item.tag}</span>
+                          <span className="min-w-0">
+                            <span className="block text-base font-semibold text-[var(--color-fg)]">
+                              {item.title}
+                            </span>
+                            <span className="mt-0.5 block font-mono text-xs text-[var(--color-muted)]">
+                              {item.tag}
+                            </span>
+                          </span>
                         </span>
+                        <ChevronRight
+                          className={`size-4 shrink-0 transition-transform ${
+                            selected
+                              ? 'text-[var(--color-accent)] translate-x-0.5'
+                              : 'text-[var(--color-faint)] group-hover:translate-x-0.5'
+                          }`}
+                        />
                       </button>
                     </li>
                   );
                 })}
               </ol>
-              <p className="mt-3 px-4 text-xs text-[var(--color-faint)]">
-                Hover, tap or tab through the rules to move the highlight.
-              </p>
             </div>
           </div>
         </div>

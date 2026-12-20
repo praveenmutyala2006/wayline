@@ -29,25 +29,32 @@ export const DEFAULT_LEGS: JourneyLeg[] = [
   },
   {
     legId: 'leg_3',
-    mode: 'auto',
+    mode: 'bus',
     from: 'Kayamkulam',
-    to: 'Amritapuri',
+    to: 'Kollam',
     serviceId: '',
     departureTime: '14:45',
-    arrivalTime: '15:15',
+    arrivalTime: '15:25',
   },
 ];
 
 export const DEMO_ACCOUNTS = [
-  { email: 'aarav@wayline.demo', name: 'Aarav Sharma', tag: 'B.Tech · Amritapuri' },
-  { email: 'ananya@wayline.demo', name: 'Ananya Nair', tag: 'B.Tech CSE · Amritapuri' },
-  { email: 'rohan@wayline.demo', name: 'Rohan Menon', tag: 'M.Tech · Kollam' },
+  { email: 'aarav@wayline.demo', handle: '@anon_otter', tag: 'Frequent rail & air traveller' },
+  { email: 'ananya@wayline.demo', handle: '@anon_falcon', tag: 'Intercity commuter' },
+  { email: 'rohan@wayline.demo', handle: '@anon_lynx', tag: 'Regional rail traveller' },
 ];
 
 interface WaylineContextValue {
   user: UserPublic | null;
   authLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<void>;
+  googleSignIn: (payload: {
+    email: string;
+    displayName: string;
+    dob: string;
+    publicHandle?: string;
+    safeContact?: string;
+  }) => Promise<void>;
   signupAccount: (payload: {
     email: string;
     password: string;
@@ -57,6 +64,7 @@ interface WaylineContextValue {
     safeContact: string;
     confirmAdult: boolean;
     age?: number;
+    dob?: string;
     gender?: string;
   }) => Promise<void>;
   logout: () => void;
@@ -140,7 +148,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     setMatches([]);
     setDelayMinutes(0);
     await loadUserData();
-    setStatusMessage(`Signed in as ${auth.user.displayName}.`);
+    setStatusMessage(`Signed in as ${auth.user.publicHandle || auth.user.displayName}.`);
   };
 
   const signupAccount = async (payload: {
@@ -152,6 +160,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     safeContact: string;
     confirmAdult: boolean;
     age?: number;
+    dob?: string;
     gender?: string;
   }) => {
     const auth = await waylineApi.signup(payload);
@@ -161,7 +170,24 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     setMatches([]);
     setDelayMinutes(0);
     await loadUserData();
-    setStatusMessage(`Account created. Welcome, ${auth.user.displayName}.`);
+    setStatusMessage(`Account created. Welcome, ${auth.user.publicHandle || auth.user.displayName}.`);
+  };
+
+  const googleSignIn = async (payload: {
+    email: string;
+    displayName: string;
+    dob: string;
+    publicHandle?: string;
+    safeContact?: string;
+  }) => {
+    const auth = await waylineApi.googleAuth(payload);
+    setAuthToken(auth.token);
+    setUser(auth.user);
+    setActiveJourney(null);
+    setMatches([]);
+    setDelayMinutes(0);
+    await loadUserData();
+    setStatusMessage(`Signed in with Google as ${auth.user.publicHandle}.`);
   };
 
   const logout = () => {
@@ -196,7 +222,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
       // still hide locally if offline
     }
     setBlockedUserIds((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
-    setStatusMessage(`Blocked and reported ${name}. Hidden from matches.`);
+    setStatusMessage(`Blocked ${name}.`);
   };
 
   return (
@@ -205,6 +231,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
         user,
         authLoading,
         loginWithCredentials,
+        googleSignIn,
         signupAccount,
         logout,
         travelDate,

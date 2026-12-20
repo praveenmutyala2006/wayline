@@ -56,11 +56,11 @@ class DynamoDBStore:
         if not u_check:
             pw_hash = self._auth_helper._hash_password("wayline-demo-2026")
             demo_users = [
-                ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@aarav", "B.Tech · Amritapuri", "Telegram: @aarav_sharma · Meet near Kochi Gate 1"),
-                ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@ananya", "B.Tech CSE · Amritapuri", "Telegram: @ananya_nair · Ernakulam South Waiting Hall"),
-                ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@rohan", "M.Tech · Kollam", "Email: rohan.menon@campus.edu · Coach B2"),
-                ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@meera", "Solo Traveller · Alappuzha", "Telegram: @meera_k · KSRTC Feeder Stop"),
-                ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@karthik", "Student · Amritapuri", "Telegram: @karthik_v · Kayamkulam West Gate"),
+                ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@anon_otter", "Frequent rail & air traveller", "Telegram: @anon_otter · Meet near Gate 1"),
+                ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@anon_falcon", "Intercity commuter", "Telegram: @anon_falcon · Main Waiting Hall"),
+                ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@anon_lynx", "Regional rail traveller", "Email: anon_lynx@wayline.demo · Coach B2"),
+                ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@anon_panda", "Solo traveller", "Telegram: @anon_panda · Feeder Stop"),
+                ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@anon_fox", "Local commuter", "Telegram: @anon_fox · West Gate"),
             ]
             for uid, email, name, handle, tag, contact in demo_users:
                 self.connections_table.put_item(
@@ -142,6 +142,72 @@ class DynamoDBStore:
         ).get("Items")
         return items[0]["safeContact"] if items else None
 
+    def get_user_public_handle(self, user_id: str) -> str:
+        items = self.connections_table.scan(
+            FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
+            Limit=1,
+        ).get("Items")
+        if not items:
+            return "@traveller"
+        return items[0].get("publicHandle", f"@{items[0]['email'].split('@')[0]}")
+
+    def get_user_display_name(self, user_id: str) -> Optional[str]:
+        items = self.connections_table.scan(
+            FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
+            Limit=1,
+        ).get("Items")
+        return items[0]["displayName"] if items else None
+
+    def google_auth_user(
+        self,
+        email: str,
+        display_name: str,
+        age: int,
+        public_handle: Optional[str] = None,
+        safe_contact: Optional[str] = None,
+    ) -> AuthResponse:
+        norm_email = email.strip().lower()
+        row = self.connections_table.get_item(Key={"connectionId": f"USER#{norm_email}"}).get("Item")
+        if row:
+            user_pub = UserPublic(
+                userId=row["userId"],
+                email=row["email"],
+                displayName=row["displayName"],
+                publicHandle=row.get("publicHandle", f"@{norm_email.split('@')[0]}"),
+                travellerTag=row["travellerTag"],
+                safeContact=row["safeContact"],
+            )
+        else:
+            uid = f"user_{uuid.uuid4().hex[:8]}"
+            raw_h = (public_handle or f"anon_{norm_email.split('@')[0][:8]}").strip().lstrip("@").lower()
+            handle = f"@{raw_h}"
+            pw_hash = self._auth_helper._hash_password(uuid.uuid4().hex)
+            contact = (safe_contact or norm_email).strip()
+            self.connections_table.put_item(
+                Item={
+                    "connectionId": f"USER#{norm_email}",
+                    "recordType": "USER",
+                    "userId": uid,
+                    "email": norm_email,
+                    "passwordHash": pw_hash,
+                    "displayName": display_name.strip(),
+                    "publicHandle": handle,
+                    "travellerTag": "Google-verified traveller",
+                    "safeContact": contact,
+                    "age": age,
+                    "gender": "",
+                }
+            )
+            user_pub = UserPublic(
+                userId=uid,
+                email=norm_email,
+                displayName=display_name.strip(),
+                publicHandle=handle,
+                travellerTag="Google-verified traveller",
+                safeContact=contact,
+            )
+        return AuthResponse(token=self._auth_helper._issue_token(user_pub), user=user_pub)
+
     def list_journeys(self, user_id: Optional[str] = None) -> list[Journey]:
         if user_id:
             resp = self.journeys_table.scan(FilterExpression=Attr("userId").eq(user_id))
@@ -209,9 +275,16 @@ class DynamoDBStore:
             if item.get("recordType", "CONN") != "CONN":
                 continue
             c = Connection(**item)
+            req_handle = self.get_user_public_handle(c.requesterId)
+            rec_handle = self.get_user_public_handle(c.receiverId)
+            c.requesterName = req_handle
+            c.requesterHandle = req_handle
+            c.receiverName = rec_handle
+            c.receiverHandle = rec_handle
             if c.status == "accepted" and user_id:
                 peer_id = c.receiverId if c.requesterId == user_id else c.requesterId
                 c.peerSafeContact = self.get_safe_contact(peer_id)
+                c.peerDisplayName = self.get_user_display_name(peer_id)
             results.append(c)
         return results
 
@@ -320,12 +393,12 @@ class DynamoDBStore:
         else:
             resp = self.tips_table.scan()
 
-        items = [TravelTip(**item) for item in resp.get("Items", [])]
+        items = [TravelTip(**item) for item in resp.get("Items", []) if not item.get("isHidden")]
         if category and category != "all":
             items = [t for t in items if t.category == category]
         if max_minutes is not None:
             items = [t for t in items if t.estimatedMinutesNeeded <= max_minutes]
-        items.sort(key=lambda t: (t.helpfulCount, t.lastObservedAt), reverse=True)
+        items.sort(key=lambda t: (t.sourceType == "user", t.helpfulCount, t.lastObservedAt), reverse=True)
         return items
 
     def create_tip(self, payload: TravelTipCreate) -> TravelTip:
@@ -351,3 +424,19 @@ class DynamoDBStore:
         )
         item["helpfulCount"] = new_count
         return TravelTip(**item)
+
+    def dislike_tip(self, tip_id: str) -> Optional[dict]:
+        resp = self.tips_table.scan(FilterExpression=Attr("tipId").eq(tip_id))
+        items = resp.get("Items", [])
+        if not items:
+            return None
+        item = items[0]
+        new_dc = int(item.get("dislikeCount", 0)) + 1
+        likes = int(item.get("helpfulCount", 0))
+        should_hide = (likes > 0 and new_dc > likes * 0.6) or (likes == 0 and new_dc >= 2)
+        self.tips_table.update_item(
+            Key={"locationId": item["locationId"], "tipId": tip_id},
+            UpdateExpression="SET dislikeCount = :dc, isHidden = :ih",
+            ExpressionAttributeValues={":dc": new_dc, ":ih": should_hide},
+        )
+        return {"tipId": tip_id, "removed": should_hide}

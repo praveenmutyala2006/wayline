@@ -83,9 +83,21 @@ export const waylineApi = {
     safeContact: string;
     confirmAdult: boolean;
     age?: number;
+    dob?: string;
     gender?: string;
   }) =>
     request<AuthResponse>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  googleAuth: (payload: {
+    email: string;
+    displayName: string;
+    dob: string;
+    publicHandle?: string;
+    safeContact?: string;
+  }) =>
+    request<AuthResponse>('/auth/google', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -95,6 +107,7 @@ export const waylineApi = {
       body: JSON.stringify(payload),
     }),
   me: () => request<UserPublic>('/auth/me'),
+  suggestHandle: () => request<{ suggestions: string[] }>('/auth/suggest-handle'),
   listJourneys: () => request<Journey[]>('/journeys'),
   createJourney: (payload: CreateJourneyPayload) =>
     request<Journey>('/journeys', {
@@ -166,4 +179,6 @@ export const waylineApi = {
     }),
   voteTipHelpful: (tipId: string) =>
     request<TravelTip>(`/tips/${tipId}/helpful`, { method: 'POST' }),
+  dislikeTip: (tipId: string) =>
+    request<{ tipId: string; removed: boolean }>(`/tips/${tipId}/dislike`, { method: 'POST' }),
 };
