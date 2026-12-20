@@ -8,7 +8,7 @@ Overview of **Wayline**, built for **Winter Hacks 2026 (WeMakeDevs × AWS Builde
 **Wayline** — Find people travelling your way.
 
 - **Live App:** https://main.d255h2qrh87g0a.amplifyapp.com
-- **API:** https://yw5v7xftcc.execute-api.ap-south-1.amazonaws.com
+- **API Docs:** https://yw5v7xftcc.execute-api.ap-south-1.amazonaws.com/docs
 - **GitHub:** https://github.com/praveenmutyala2006/wayline
 
 ---

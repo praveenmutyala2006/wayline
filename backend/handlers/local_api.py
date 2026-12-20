@@ -136,7 +136,12 @@ def _validate_tip_text(title: str, description: str) -> None:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "wayline-api", "storage": "sqlite"}
+    storage = (
+        "dynamodb"
+        if os.getenv("USE_DYNAMODB", "").lower() == "true" or os.getenv("JOURNEYS_TABLE")
+        else "sqlite"
+    )
+    return {"status": "ok", "service": "wayline-api", "storage": storage}
 
 
 @app.get("/auth/suggest-handle")

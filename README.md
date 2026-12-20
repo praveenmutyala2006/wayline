@@ -5,7 +5,7 @@
 Wayline helps travellers find others who share part of a multi-leg trip — even when their starting city or final destination is different — and surfaces practical, time-filtered tips at stops along the way.
 
 - **Live App:** https://main.d255h2qrh87g0a.amplifyapp.com
-- **API:** https://yw5v7xftcc.execute-api.ap-south-1.amazonaws.com
+- **API Docs:** https://yw5v7xftcc.execute-api.ap-south-1.amazonaws.com/docs
 - **Built for:** Winter Hacks 2026 (WeMakeDevs × AWS Builder Center)
 
 ---
