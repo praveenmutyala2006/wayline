@@ -56,11 +56,11 @@ class DynamoDBStore:
         if not u_check:
             pw_hash = self._auth_helper._hash_password("wayline-demo-2026")
             demo_users = [
-                ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@anon_otter", "Frequent rail & air traveller", "Telegram: @anon_otter · Meet near Gate 1"),
-                ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@anon_falcon", "Intercity commuter", "Telegram: @anon_falcon · Main Waiting Hall"),
-                ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@anon_lynx", "Regional rail traveller", "Email: anon_lynx@wayline.demo · Coach B2"),
-                ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@anon_panda", "Solo traveller", "Telegram: @anon_panda · Feeder Stop"),
-                ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@anon_fox", "Local commuter", "Telegram: @anon_fox · West Gate"),
+                ("user_demo", "aarav@wayline.demo", "Aarav Sharma", "@blue_elephant", "Frequent rail & air traveller", "Telegram: @blue_elephant · Meet near Gate 1"),
+                ("user_ananya", "ananya@wayline.demo", "Ananya Nair", "@pink_panther", "Intercity commuter", "Telegram: @pink_panther · Main Waiting Hall"),
+                ("user_rohan", "rohan@wayline.demo", "Rohan Menon", "@amber_tiger", "Regional rail traveller", "Email: amber_tiger@wayline.demo · Coach B2"),
+                ("user_meera", "meera@wayline.demo", "Meera Krishnan", "@mint_dolphin", "Solo traveller", "Telegram: @mint_dolphin · Feeder Stop"),
+                ("user_karthik", "karthik@wayline.demo", "Karthik Varma", "@coral_peacock", "Local commuter", "Telegram: @coral_peacock · West Gate"),
             ]
             for uid, email, name, handle, tag, contact in demo_users:
                 self.connections_table.put_item(
@@ -209,7 +209,7 @@ class DynamoDBStore:
             resp = self.journeys_table.scan(FilterExpression=Attr("userId").eq(user_id))
         else:
             resp = self.journeys_table.scan()
-        return [Journey(**item) for item in resp.get("Items", [])]
+        return [Journey(**item) for item in resp.get("Items", []) if item.get("status", "active") == "active"]
 
     def get_journey(self, journey_id: str) -> Optional[Journey]:
         item = self.journeys_table.get_item(Key={"journeyId": journey_id}).get("Item")
@@ -306,6 +306,41 @@ class DynamoDBStore:
                 "blockedUserId": blocked_user_id,
                 "reason": reason,
             }
+        )
+
+    def unblock_user(self, blocker_id: str, blocked_user_id: str) -> None:
+        self.connections_table.delete_item(
+            Key={"connectionId": f"BLOCK#{blocker_id}#{blocked_user_id}"}
+        )
+
+    def update_user_profile(
+        self,
+        user_id: str,
+        display_name: Optional[str] = None,
+        traveller_tag: Optional[str] = None,
+        safe_contact: Optional[str] = None,
+    ) -> Optional[UserPublic]:
+        items = self.connections_table.scan(
+            FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
+        ).get("Items", [])
+        if not items:
+            return None
+        row = items[0]
+        new_name = display_name.strip() if display_name and display_name.strip() else row["displayName"]
+        new_tag = traveller_tag.strip() if traveller_tag and traveller_tag.strip() else row["travellerTag"]
+        new_contact = safe_contact.strip() if safe_contact and safe_contact.strip() else row["safeContact"]
+        self.connections_table.update_item(
+            Key={"connectionId": row["connectionId"]},
+            UpdateExpression="SET displayName = :n, travellerTag = :t, safeContact = :c",
+            ExpressionAttributeValues={":n": new_name, ":t": new_tag, ":c": new_contact},
+        )
+        return UserPublic(
+            userId=row["userId"],
+            email=row["email"],
+            displayName=new_name,
+            publicHandle=row.get("publicHandle", f"@{row['email'].split('@')[0]}"),
+            travellerTag=new_tag,
+            safeContact=new_contact,
         )
 
     def list_blocked_user_ids(self, blocker_id: str) -> list[str]:

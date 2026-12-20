@@ -42,7 +42,7 @@ const RULES = [
 const DEMO_TRIPS = [
   {
     key: 'a',
-    name: 'Trip A · @anon_otter',
+    name: 'Trip A · @blue_elephant',
     color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },
@@ -52,7 +52,7 @@ const DEMO_TRIPS = [
   },
   {
     key: 'b',
-    name: 'Trip B · @anon_falcon',
+    name: 'Trip B · @pink_panther',
     color: 'var(--color-accent-2)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', depart: '08:00', shared: true },

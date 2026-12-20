@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
-import { LogIn, LogOut, Moon, Sun } from 'lucide-react';
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, LogIn, LogOut, Moon, Sun, User } from 'lucide-react';
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger, prefersReduced } from './lib/gsap';
 import { WaylineProvider, useWayline } from './context/WaylineContext';
@@ -10,6 +10,7 @@ import { HubsPage } from './pages/HubsPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { AuthPage } from './pages/AuthPage';
 import { SafetySharePage } from './pages/SafetySharePage';
+import { ProfilePage } from './pages/ProfilePage';
 import { WaylineLogo } from './components/WaylineLogo';
 
 function AppShell({
@@ -22,8 +23,10 @@ function AppShell({
   toggleTheme: () => void;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { savedJourneys, connections, user, logout } = useWayline();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
     if (prefersReduced()) return;
@@ -44,15 +47,29 @@ function AppShell({
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setNotifOpen(false);
   }, [pathname]);
 
-  const pendingIncomingCount = user
-    ? connections.filter((c) => c.receiverId === user.userId && c.status === 'pending').length
-    : 0;
-  const acceptedCount = user
-    ? connections.filter((c) => c.status === 'accepted').length
-    : 0;
-  const activeBadgeCount = pendingIncomingCount + acceptedCount;
+  const incomingRequests = user
+    ? connections.filter((c) => c.receiverId === user.userId && c.status === 'pending')
+    : [];
+  const acceptedConnections = user
+    ? connections.filter((c) => c.status === 'accepted')
+    : [];
+  const notifications = [
+    ...incomingRequests.map((c) => ({
+      id: c.connectionId,
+      text: `${c.requesterHandle || c.requesterName} wants to share ${c.matchedSegment.from} → ${c.matchedSegment.to}`,
+    })),
+    ...acceptedConnections
+      .filter((c) => c.requesterId === user?.userId)
+      .map((c) => ({
+        id: `${c.connectionId}-acc`,
+        text: `${c.receiverHandle || c.receiverName} accepted your request`,
+      })),
+  ];
+
+  const activeBadgeCount = acceptedConnections.length + incomingRequests.length;
 
   const navItems = [
     { to: '/', label: 'Home' },
@@ -61,7 +78,7 @@ function AppShell({
     {
       to: '/connections',
       label: activeBadgeCount ? `Connections (${activeBadgeCount})` : 'Connections',
-      hasAlert: pendingIncomingCount > 0,
+      hasAlert: incomingRequests.length > 0,
     },
   ];
 
@@ -90,7 +107,7 @@ function AppShell({
                   {item.label}
                   {item.hasAlert && (
                     <span
-                      aria-label="New connection requests"
+                      aria-label="Pending incoming requests"
                       className="size-1.5 rounded-full bg-[var(--color-accent)]"
                     />
                   )}
@@ -101,19 +118,66 @@ function AppShell({
 
           <div className="flex items-center gap-2">
             {user ? (
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline font-mono text-xs font-medium text-[var(--color-muted)]">
+              <div className="relative flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifications"
+                  className="relative inline-flex items-center justify-center rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] p-1.5 text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+                >
+                  <Bell className="size-3.5" />
+                  {notifications.length > 0 && (
+                    <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-[var(--color-accent)] font-mono text-[10px] font-bold text-[var(--color-on-accent)]">
+                      {notifications.length}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 top-10 z-50 w-72 rounded-[14px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] p-3 shadow-xl space-y-2">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)]">
+                      Notifications
+                    </p>
+                    {notifications.length === 0 ? (
+                      <p className="text-xs text-[var(--color-muted)] py-2">No new notifications.</p>
+                    ) : (
+                      <ul className="divide-y divide-[var(--color-line)] max-h-56 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                navigate('/connections');
+                              }}
+                              className="w-full py-2 text-left text-xs text-[var(--color-fg)] hover:text-[var(--color-accent)]"
+                            >
+                              {n.text}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <Link
+                  to="/profile"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 font-mono text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)]"
+                  title="Profile & settings"
+                >
+                  <User className="size-3.5 text-[var(--color-accent)]" />
                   {user.publicHandle || '@traveller'}
-                </span>
+                </Link>
+
                 <button
                   type="button"
                   onClick={() => setConfirmSignOut(true)}
                   title="Sign out"
                   aria-label="Sign out"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)] hover:border-[var(--color-fg)]/30"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
                 >
                   <LogOut className="size-3.5" />
-                  <span className="hidden sm:inline">Sign out</span>
                 </button>
               </div>
             ) : (
@@ -207,6 +271,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/auth" element={<AuthPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/plan" element={<PlannerPage />} />
             <Route path="/hubs" element={<HubsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />

@@ -1,10 +1,24 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import { DEMO_ACCOUNTS, useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
 
-const FALLBACK_TAGS = ['@anon_otter24', '@guest_falcon51', '@anon_panda19', '@guest_lynx82'];
+const FALLBACK_TAGS = ['@blue_elephant24', '@pink_panther51', '@amber_tiger19', '@mint_dolphin82'];
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (opts: { client_id: string; callback: (res: { credential: string }) => void }) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
 
 function computeAgeFromDob(dob: string): number | null {
   if (!dob) return null;
@@ -22,6 +36,7 @@ function computeAgeFromDob(dob: string): number | null {
 export function AuthPage() {
   const navigate = useNavigate();
   const { loginWithCredentials, googleSignIn, signupAccount, user } = useWayline();
+  const googleBtnRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [displayName, setDisplayName] = useState('');
@@ -32,18 +47,49 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [travellerTag, setTravellerTag] = useState('Intercity traveller');
   const [safeContact, setSafeContact] = useState('');
-  const [dob, setDob] = useState('2002-06-15');
+  const [dob, setDob] = useState('');
   const [gender, setGender] = useState('');
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Google Sign-In modal state
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [gEmail, setGEmail] = useState('');
-  const [gName, setGName] = useState('');
-  const [gDob, setGDob] = useState('2001-05-10');
+  // Official Google OAuth credential waiting for 18+ DOB check
+  const [pendingGoogleCredential, setPendingGoogleCredential] = useState<string | null>(null);
+  const [gDob, setGDob] = useState('');
+  const [gConfirmAdult, setGConfirmAdult] = useState(false);
   const [gError, setGError] = useState('');
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !googleBtnRef.current) return;
+    const renderGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (res) => {
+          setGError('');
+          setGDob('');
+          setGConfirmAdult(false);
+          setPendingGoogleCredential(res.credential);
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'medium',
+        text: 'continue_with',
+      });
+    };
+    if (window.google?.accounts?.id) {
+      renderGoogle();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogle;
+    document.head.appendChild(script);
+  }, []);
 
   const handleSuggestTag = async () => {
     setSuggesting(true);
@@ -72,7 +118,7 @@ export function AuthPage() {
       } else {
         const computedAge = computeAgeFromDob(dob);
         if (computedAge === null || computedAge < 18 || !confirmAdult) {
-          setError('You must be 18 or older (verified by your date of birth) to create an account.');
+          setError('Enter your date of birth and confirm you are 18 or older.');
           setLoading(false);
           return;
         }
@@ -97,22 +143,23 @@ export function AuthPage() {
     }
   };
 
-  const handleGoogleSubmit = async (e: FormEvent) => {
+  const handleGoogleDobSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!pendingGoogleCredential) return;
     setGError('');
     const computedAge = computeAgeFromDob(gDob);
-    if (computedAge === null || computedAge < 18) {
-      setGError('You must be 18 or older to sign in with Google.');
+    if (computedAge === null || computedAge < 18 || !gConfirmAdult) {
+      setGError('Enter your date of birth and confirm you are 18 or older.');
       return;
     }
     setLoading(true);
     try {
       await googleSignIn({
-        email: gEmail,
-        displayName: gName || gEmail.split('@')[0],
+        credential: pendingGoogleCredential,
         dob: gDob,
+        confirmAdult: gConfirmAdult,
       });
-      setShowGoogleModal(false);
+      setPendingGoogleCredential(null);
       navigate('/plan');
     } catch (err) {
       setGError(err instanceof Error ? err.message : 'Google sign-in failed.');
@@ -171,22 +218,13 @@ export function AuthPage() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setGError('');
-              setShowGoogleModal(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--color-fg)] hover:border-[var(--color-accent)]"
-          >
-            <svg className="size-4" viewBox="0 0 24 24" aria-hidden>
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            Continue with Google
-          </button>
+          {GOOGLE_CLIENT_ID ? (
+            <div ref={googleBtnRef} />
+          ) : (
+            <span className="font-mono text-[11px] text-[var(--color-faint)]">
+              Google OAuth ready (set VITE_GOOGLE_CLIENT_ID)
+            </span>
+          )}
         </div>
 
         {user && (
@@ -207,7 +245,7 @@ export function AuthPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-mono text-[11px] uppercase text-[var(--color-faint)]">
-                    Anonymous @tag (shown publicly)
+                    Public pseudonym @tag (shown to everyone)
                   </label>
                   <button
                     type="button"
@@ -223,7 +261,7 @@ export function AuthPage() {
                   required
                   value={publicHandle}
                   onChange={(e) => setPublicHandle(e.target.value)}
-                  placeholder="@anon_otter24"
+                  placeholder="@blue_elephant24"
                   className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
                 />
                 {suggestions.length > 0 && (
@@ -302,7 +340,7 @@ export function AuthPage() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                    Date of birth (18+ check)
+                    Date of birth (18+ required)
                   </label>
                   <input
                     type="date"
@@ -391,27 +429,27 @@ export function AuthPage() {
             <ShieldCheck className="size-4 text-[var(--color-success)]" /> Privacy by default
           </p>
           <p>
-            Only your anonymous <span className="font-mono">@tag</span> is shown in search results. Your name and contact handle stay hidden until both people accept a request.
+            Only your pseudonym <span className="font-mono">@tag</span> is shown in search results. Your name and contact handle stay hidden until both people accept a request.
           </p>
         </div>
       </aside>
 
-      {showGoogleModal && (
+      {pendingGoogleCredential && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="google-signin-title"
+          aria-labelledby="google-dob-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
         >
           <form
-            onSubmit={handleGoogleSubmit}
+            onSubmit={handleGoogleDobSubmit}
             className="w-full max-w-sm rounded-[16px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] p-6 shadow-xl space-y-4"
           >
-            <h2 id="google-signin-title" className="text-base font-semibold text-[var(--color-fg)]">
-              Continue with Google
+            <h2 id="google-dob-title" className="text-base font-semibold text-[var(--color-fg)]">
+              Verify age (18+)
             </h2>
             <p className="text-xs text-[var(--color-muted)]">
-              Enter your Google email and date of birth (18+ required). You will get an anonymous <span className="font-mono">@anon_*</span> tag automatically.
+              Google Sign-In verified your email. Enter your date of birth to confirm you are 18 or older.
             </p>
             {gError && (
               <p className="rounded-lg bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger)]">
@@ -420,32 +458,7 @@ export function AuthPage() {
             )}
             <div>
               <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                Google Email
-              </label>
-              <input
-                type="email"
-                required
-                value={gEmail}
-                onChange={(e) => setGEmail(e.target.value)}
-                placeholder="you@gmail.com"
-                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                Name (private until accepted)
-              </label>
-              <input
-                required
-                value={gName}
-                onChange={(e) => setGName(e.target.value)}
-                placeholder="Your name"
-                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                Date of birth (18+ check)
+                Date of birth
               </label>
               <input
                 type="date"
@@ -455,10 +468,19 @@ export function AuthPage() {
                 className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
               />
             </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
+              <input
+                type="checkbox"
+                checked={gConfirmAdult}
+                onChange={(e) => setGConfirmAdult(e.target.checked)}
+                className="accent-[var(--color-accent)]"
+              />
+              I confirm I am 18 or older.
+            </label>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowGoogleModal(false)}
+                onClick={() => setPendingGoogleCredential(null)}
                 className="rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-4 py-2 text-xs font-medium text-[var(--color-fg)]"
               >
                 Cancel
@@ -468,7 +490,7 @@ export function AuthPage() {
                 disabled={loading}
                 className="rounded-[10px] bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[var(--color-on-accent)]"
               >
-                {loading ? 'Signing in...' : 'Continue'}
+                {loading ? 'Verifying...' : 'Continue'}
               </button>
             </div>
           </form>

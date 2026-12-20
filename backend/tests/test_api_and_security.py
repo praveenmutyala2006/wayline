@@ -198,9 +198,9 @@ def test_mutual_consent_privacy_lock_and_block(tmp_path: Path):
     assert acc.json()["peerSafeContact"] is not None
 
     aarav_conns = client.get("/connections", headers={"Authorization": f"Bearer {aarav['token']}"}).json()
-    assert "@anon_falcon" in aarav_conns[0]["peerSafeContact"]
+    assert "@pink_panther" in aarav_conns[0]["peerSafeContact"]
     assert "Ananya Nair" not in ananya_match["otherTravellerName"]
-    assert ananya_match["otherTravellerName"] == "@anon_falcon"
+    assert ananya_match["otherTravellerName"] == "@pink_panther"
 
     # Disconnect revokes contact immediately
     disc = client.patch(
@@ -448,7 +448,7 @@ def test_tip_validation_and_dislike_autohide(tmp_path: Path):
     )
     assert good.status_code == 201
     tip = good.json()
-    assert tip["authorName"] == "@anon_otter"
+    assert tip["authorName"] == "@blue_elephant"
     assert "dislikeCount" not in tip
 
     # Starts with 1 like; 1 dislike is > 60% of 1 (1 > 0.6), so auto-removed
@@ -466,19 +466,24 @@ def test_handle_suggestions_and_google_dob_gate(tmp_path: Path):
     assert res.status_code == 200
     suggestions = res.json()["suggestions"]
     assert len(suggestions) == 3
-    assert all(s.startswith("@anon_") or s.startswith("@guest_") for s in suggestions)
+    assert all(s.startswith("@") and "_" in s for s in suggestions)
 
-    # Under-18 DOB must be rejected on Google sign-in
+    # Unchecked 18+ or under-18 DOB must be rejected on Google sign-in
     minor_g = client.post(
         "/auth/google",
-        json={"email": "teen@gmail.com", "displayName": "Teen", "dob": "2012-05-01"},
+        json={"credential": "fake-token", "dob": "2012-05-01", "confirmAdult": True},
     )
     assert minor_g.status_code == 400
 
-    # Adult DOB succeeds and assigns an anonymous @tag
-    adult_g = client.post(
+    unconfirmed_g = client.post(
         "/auth/google",
-        json={"email": "traveller@gmail.com", "displayName": "Kiran Rao", "dob": "2000-04-15"},
+        json={"credential": "fake-token", "dob": "2000-04-15", "confirmAdult": False},
     )
-    assert adult_g.status_code == 200
-    assert adult_g.json()["user"]["publicHandle"].startswith("@")
+    assert unconfirmed_g.status_code == 400
+
+    # Invalid Google token rejected with 401
+    bad_tok = client.post(
+        "/auth/google",
+        json={"credential": "invalid-google-jwt", "dob": "2000-04-15", "confirmAdult": True},
+    )
+    assert bad_tok.status_code == 401

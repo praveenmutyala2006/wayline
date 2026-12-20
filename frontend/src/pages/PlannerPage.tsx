@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Search, Clock, Shield, Share2, Users, Wallet } from 'lucide-react';
+import { Plus, Trash2, Search, Clock, Shield, Share2, Users, Wallet, ArrowLeft } from 'lucide-react';
 import { useWayline, DEFAULT_LEGS } from '../context/WaylineContext';
 import type { JourneyLeg, MatchResult, SafetyShare, TransportMode } from '../types/wayline';
 import { waylineApi } from '../services/api';
@@ -58,13 +58,17 @@ export function PlannerPage() {
     setStatusMessage,
   } = useWayline();
 
-  const [isAdultConfirmed, setIsAdultConfirmed] = useState(true);
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [radiusKm, setRadiusKm] = useState(50);
   const [budgetMax, setBudgetMax] = useState(1500);
   const [companionsNeeded, setCompanionsNeeded] = useState('1–2');
   const [safetyShare, setSafetyShare] = useState<SafetyShare | null>(null);
+
+  useEffect(() => {
+    setIsAdultConfirmed(Boolean(user));
+  }, [user]);
 
   const updateLeg = (idx: number, field: keyof JourneyLeg, value: string) => {
     setLegs((prev) => prev.map((leg, i) => (i === idx ? { ...leg, [field]: value } : leg)));
@@ -76,8 +80,8 @@ export function PlannerPage() {
       ...prev,
       {
         legId: `leg_${prev.length + 1}`,
-        from: last ? last.to : 'Paris',
-        to: 'Lyon',
+        from: last ? last.to : 'Kochi',
+        to: 'Kollam',
         mode: 'train',
         departureTime: last ? last.arrivalTime : '14:00',
         arrivalTime: '16:00',
@@ -146,6 +150,20 @@ export function PlannerPage() {
     }
   };
 
+  const handleDeleteTrip = async (journeyId: string) => {
+    try {
+      await waylineApi.cancelJourney(journeyId);
+      if (activeJourney?.journeyId === journeyId) {
+        setActiveJourney(null);
+        setMatches([]);
+      }
+      await refreshJourneys();
+      setStatusMessage('Trip removed.');
+    } catch {
+      setFormError('Could not remove trip.');
+    }
+  };
+
   const handleConnect = async (match: MatchResult) => {
     if (!user || !activeJourney) return;
     const primary = match.sharedSegments[0];
@@ -203,7 +221,11 @@ export function PlannerPage() {
             <button
               key={preset.label}
               type="button"
-              onClick={() => setLegs(preset.legs)}
+              onClick={() => {
+                setActiveJourney(null);
+                setMatches([]);
+                setLegs(preset.legs);
+              }}
               className="rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--color-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-fg)]"
             >
               {preset.label}
@@ -224,7 +246,6 @@ export function PlannerPage() {
       )}
 
       <div className="grid gap-8 lg:grid-cols-[410px_1fr] items-start">
-        {/* Left: Trip builder with primary CTA right at the top */}
         <section className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5 space-y-4">
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div>
@@ -341,12 +362,11 @@ export function PlannerPage() {
           </label>
         </section>
 
-        {/* Right: Balanced workspace (preferences + live route summary / matches) */}
         <section className="space-y-5">
           <div className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-3">
             <div>
               <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                <Shield className="size-3 text-[var(--color-success)]" /> Search radius:{' '}
+                <Shield className="size-3 text-[var(--color-success)]" /> Pickup radius:{' '}
                 <strong className="text-[var(--color-fg)]">{radiusKm} km</strong>
               </label>
               <input
@@ -358,12 +378,15 @@ export function PlannerPage() {
                 onChange={(e) => setRadiusKm(Number(e.target.value))}
                 className="w-full accent-[var(--color-accent)]"
               />
+              <p className="mt-1 text-[11px] text-[var(--color-faint)]">
+                Distance around your hub to meet
+              </p>
             </div>
 
             <div>
               <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                <Wallet className="size-3 text-[var(--color-accent-2)]" /> Max budget:{' '}
-                <strong className="text-[var(--color-fg)]">{budgetMax}</strong>
+                <Wallet className="size-3 text-[var(--color-accent-2)]" /> Max shared fare:{' '}
+                <strong className="text-[var(--color-fg)]">₹{budgetMax}</strong>
               </label>
               <input
                 type="range"
@@ -374,6 +397,9 @@ export function PlannerPage() {
                 onChange={(e) => setBudgetMax(Number(e.target.value))}
                 className="w-full accent-[var(--color-accent-2)]"
               />
+              <p className="mt-1 text-[11px] text-[var(--color-faint)]">
+                Filters out incompatible fare ranges
+              </p>
             </div>
 
             <div>
@@ -389,6 +415,9 @@ export function PlannerPage() {
                 <option value="1–2">1–2 people</option>
                 <option value="2–4">2–4 people</option>
               </select>
+              <p className="mt-1 text-[11px] text-[var(--color-faint)]">
+                People you want to travel with
+              </p>
             </div>
           </div>
 
@@ -422,7 +451,6 @@ export function PlannerPage() {
             </div>
           )}
 
-          {/* Before saving: useful route preview & saved trips */}
           {!activeJourney ? (
             <div className="grid gap-5 md:grid-cols-2">
               <div className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5">
@@ -446,30 +474,40 @@ export function PlannerPage() {
                     No saved trips yet. Click <strong>Save & find people</strong> to start.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-[var(--color-line)]">
-                    {savedJourneys.slice(0, 4).map((j) => (
+                  <ul className="max-h-72 overflow-y-auto divide-y divide-[var(--color-line)] pr-1">
+                    {savedJourneys.map((j) => (
                       <li key={j.journeyId} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                        <div>
-                          <p className="font-semibold text-[var(--color-fg)]">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[var(--color-fg)]">
                             {j.origin} → {j.destination}
                           </p>
                           <p className="font-mono text-[11px] text-[var(--color-faint)]">
                             {j.travelDate} · {j.legs.length} legs
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setActiveJourney(j);
-                            setLegs(j.legs);
-                            setTravelDate(j.travelDate);
-                            const m = await waylineApi.getMatches(j.journeyId, 45, delayMinutes);
-                            setMatches(m);
-                          }}
-                          className="rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-2.5 py-1 font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)]"
-                        >
-                          View matches
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setActiveJourney(j);
+                              setLegs(j.legs);
+                              setTravelDate(j.travelDate);
+                              const m = await waylineApi.getMatches(j.journeyId, 45, delayMinutes);
+                              setMatches(m);
+                            }}
+                            className="rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-2.5 py-1 font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)]"
+                          >
+                            Matches
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTrip(j.journeyId)}
+                            aria-label="Delete saved trip"
+                            className="rounded-lg p-1.5 text-[var(--color-faint)] hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -479,9 +517,21 @@ export function PlannerPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-[var(--color-fg)]">
-                  People on your route ({matches.length})
-                </h2>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveJourney(null);
+                      setMatches([]);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-fg)]"
+                  >
+                    <ArrowLeft className="size-3" /> All trips
+                  </button>
+                  <h2 className="text-lg font-semibold text-[var(--color-fg)]">
+                    People on your route ({matches.length})
+                  </h2>
+                </div>
 
                 <div className="inline-flex items-center rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface)] p-0.5 text-xs">
                   <span className="px-2 text-[var(--color-faint)] inline-flex items-center gap-1">
@@ -509,7 +559,7 @@ export function PlannerPage() {
 
               {matches.length === 0 ? (
                 <div className="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-surface)] p-6 text-sm text-[var(--color-muted)]">
-                  No matches found for {travelDate}. Try another date or adjust your group size.
+                  No matches found for {travelDate}. Try another date or adjust your fare/group size.
                 </div>
               ) : (
                 <div className="space-y-4">

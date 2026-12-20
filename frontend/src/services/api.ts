@@ -98,11 +98,9 @@ export const waylineApi = {
       body: JSON.stringify(payload),
     }),
   googleAuth: (payload: {
-    email: string;
-    displayName: string;
+    credential: string;
     dob: string;
-    publicHandle?: string;
-    safeContact?: string;
+    confirmAdult: boolean;
   }) =>
     request<AuthResponse>('/auth/google', {
       method: 'POST',
@@ -114,6 +112,15 @@ export const waylineApi = {
       body: JSON.stringify(payload),
     }),
   me: () => request<UserPublic>('/auth/me'),
+  updateProfile: (payload: {
+    displayName?: string;
+    travellerTag?: string;
+    safeContact?: string;
+  }) =>
+    request<UserPublic>('/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   suggestHandle: () => request<{ suggestions: string[] }>('/auth/suggest-handle'),
   listJourneys: () => request<Journey[]>('/journeys'),
   createJourney: (payload: CreateJourneyPayload) =>
@@ -142,6 +149,10 @@ export const waylineApi = {
       body: JSON.stringify({ blockerId, blockedUserId, reason }),
     }),
   listBlocks: () => request<{ blockedUserIds: string[] }>('/blocks'),
+  unblockUser: (blockedUserId: string) =>
+    request<{ status: string; blockedUserId: string }>(`/blocks/${blockedUserId}`, {
+      method: 'DELETE',
+    }),
   listConnections: () => request<Connection[]>('/connections'),
   createConnection: (
     payload: Omit<Connection, 'connectionId' | 'status' | 'createdAt' | 'peerSafeContact'>

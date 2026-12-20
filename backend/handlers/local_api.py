@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from datetime import date
+import json
 import os
 import random
 import re
 from typing import Optional
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,6 +19,7 @@ from models.schemas import (
     ConnectionUpdate,
     GoogleAuthRequest,
     JourneyCreate,
+    ProfileUpdate,
     TravelTipCreate,
     UserLogin,
     UserPublic,
@@ -77,9 +82,9 @@ def require_user(
     return user
 
 
-_HANDLE_ADJECTIVES = ["anon", "guest"]
+_HANDLE_ADJECTIVES = ["blue", "pink", "amber", "mint", "coral", "silver", "jade", "golden"]
 _HANDLE_NOUNS = [
-    "otter", "falcon", "lynx", "panda", "fox", "koala", "heron", "finch", "crane", "deer",
+    "elephant", "panther", "tiger", "dolphin", "peacock", "fox", "turtle", "eagle",
 ]
 
 
@@ -162,15 +167,33 @@ def signup(payload: UserSignup):
 
 @app.post("/auth/google")
 def google_auth(payload: GoogleAuthRequest):
+    if not payload.confirmAdult:
+        raise HTTPException(status_code=400, detail="Confirm you are 18 or older to continue.")
     age = _validate_dob_18_plus(payload.dob)
+    try:
+        qs = urlencode({"id_token": payload.credential})
+        with urlopen(f"https://oauth2.googleapis.com/tokeninfo?{qs}", timeout=5) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+    except (URLError, ValueError) as exc:
+        raise HTTPException(status_code=401, detail="Invalid Google sign-in token.") from exc
+
+    expected_aud = os.getenv("GOOGLE_CLIENT_ID")
+    if expected_aud and info.get("aud") != expected_aud:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if info.get("email_verified") not in ("true", True) or not info.get("email"):
+        raise HTTPException(status_code=401, detail="Verified Google email required.")
+
+    adj = random.choice(_HANDLE_ADJECTIVES)
+    noun = random.choice(_HANDLE_NOUNS)
+    num = random.randint(10, 99)
     db = get_store()
     if hasattr(db, "google_auth_user"):
         return db.google_auth_user(
-            email=payload.email,
-            display_name=payload.displayName,
+            email=info["email"],
+            display_name=info.get("name") or info["email"].split("@")[0],
             age=age,
-            public_handle=payload.publicHandle,
-            safe_contact=payload.safeContact,
+            public_handle=f"@{adj}_{noun}{num}",
+            safe_contact=info["email"],
         ).model_dump()
     raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
 
@@ -185,6 +208,21 @@ def login(payload: UserLogin):
 
 @app.get("/auth/me")
 def me(user: UserPublic = Depends(require_user)):
+    return user.model_dump()
+
+
+@app.patch("/auth/me")
+def update_me(payload: ProfileUpdate, user: UserPublic = Depends(require_user)):
+    db = get_store()
+    if hasattr(db, "update_user_profile"):
+        updated = db.update_user_profile(
+            user.userId,
+            display_name=payload.displayName,
+            traveller_tag=payload.travellerTag,
+            safe_contact=payload.safeContact,
+        )
+        if updated:
+            return updated.model_dump()
     return user.model_dump()
 
 
@@ -385,6 +423,14 @@ def block_user(
 @app.get("/blocks")
 def list_blocks(user: UserPublic = Depends(require_user)):
     return {"blockedUserIds": get_store().list_blocked_user_ids(user.userId)}
+
+
+@app.delete("/blocks/{blocked_user_id}")
+def unblock_user(blocked_user_id: str, user: UserPublic = Depends(require_user)):
+    db = get_store()
+    if hasattr(db, "unblock_user"):
+        db.unblock_user(user.userId, blocked_user_id)
+    return {"status": "unblocked", "blockedUserId": blocked_user_id}
 
 
 @app.get("/tips")

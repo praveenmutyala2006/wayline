@@ -15,7 +15,7 @@ const Net = ((NetImport as { default?: NetFn } | undefined)?.default ?? NetImpor
 const EXAMPLE_TRIPS = [
   {
     key: 'a',
-    name: 'Trip A · @anon_otter',
+    name: 'Trip A · @blue_elephant',
     color: 'var(--color-accent)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:00–09:55' },
@@ -25,7 +25,7 @@ const EXAMPLE_TRIPS = [
   },
   {
     key: 'b',
-    name: 'Trip B · @anon_falcon',
+    name: 'Trip B · @pink_panther',
     color: 'var(--color-accent-2)',
     legs: [
       { from: 'Hyderabad', to: 'Kochi', mode: 'Flight · 6E-642', time: '08:00–09:55' },
@@ -39,7 +39,7 @@ const SCOREBOARD = [
   {
     rank: '01',
     best: true,
-    handle: '@anon_falcon',
+    handle: '@pink_panther',
     route: 'Hyderabad → Kochi → Kayamkulam → Oachira',
     score: 82,
     legs: '2 of 3',
@@ -50,7 +50,7 @@ const SCOREBOARD = [
   {
     rank: '02',
     best: false,
-    handle: '@anon_lynx',
+    handle: '@amber_tiger',
     route: 'Bengaluru → Kochi → Kollam',
     score: 62,
     legs: '1 of 3',
@@ -61,7 +61,7 @@ const SCOREBOARD = [
   {
     rank: '03',
     best: false,
-    handle: '@anon_panda',
+    handle: '@mint_dolphin',
     route: 'Hyderabad → Kochi → Alappuzha',
     score: 62,
     legs: '1 of 3',
@@ -219,7 +219,7 @@ export function LandingPage() {
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-[var(--color-faint)]">Top match</p>
                   <p className="mt-0.5 truncate font-mono text-lg font-semibold tracking-tight text-[var(--color-fg)]">
-                    @anon_falcon
+                    @pink_panther
                   </p>
                   <p className="mt-0.5 font-mono text-xs text-[var(--color-muted)]">
                     2 of 3 legs match · Flight + Train

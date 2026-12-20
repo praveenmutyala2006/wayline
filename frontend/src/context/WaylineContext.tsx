@@ -39,9 +39,9 @@ export const DEFAULT_LEGS: JourneyLeg[] = [
 ];
 
 export const DEMO_ACCOUNTS = [
-  { email: 'aarav@wayline.demo', handle: '@anon_otter', tag: 'Frequent rail & air traveller' },
-  { email: 'ananya@wayline.demo', handle: '@anon_falcon', tag: 'Intercity commuter' },
-  { email: 'rohan@wayline.demo', handle: '@anon_lynx', tag: 'Regional rail traveller' },
+  { email: 'aarav@wayline.demo', handle: '@blue_elephant', tag: 'Frequent rail & air traveller' },
+  { email: 'ananya@wayline.demo', handle: '@pink_panther', tag: 'Intercity commuter' },
+  { email: 'rohan@wayline.demo', handle: '@amber_tiger', tag: 'Regional rail traveller' },
 ];
 
 interface WaylineContextValue {
@@ -49,10 +49,13 @@ interface WaylineContextValue {
   authLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   googleSignIn: (payload: {
-    email: string;
-    displayName: string;
+    credential: string;
     dob: string;
-    publicHandle?: string;
+    confirmAdult: boolean;
+  }) => Promise<void>;
+  updateProfile: (payload: {
+    displayName?: string;
+    travellerTag?: string;
     safeContact?: string;
   }) => Promise<void>;
   signupAccount: (payload: {
@@ -85,6 +88,7 @@ interface WaylineContextValue {
   refreshConnections: () => Promise<void>;
   blockedUserIds: string[];
   blockUser: (userId: string, name: string) => Promise<void>;
+  unblockUser: (userId: string) => Promise<void>;
   statusMessage: string;
   setStatusMessage: (m: string) => void;
 }
@@ -174,11 +178,9 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const googleSignIn = async (payload: {
-    email: string;
-    displayName: string;
+    credential: string;
     dob: string;
-    publicHandle?: string;
-    safeContact?: string;
+    confirmAdult: boolean;
   }) => {
     const auth = await waylineApi.googleAuth(payload);
     setAuthToken(auth.token);
@@ -188,6 +190,16 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     setDelayMinutes(0);
     await loadUserData();
     setStatusMessage(`Signed in with Google as ${auth.user.publicHandle}.`);
+  };
+
+  const updateProfile = async (payload: {
+    displayName?: string;
+    travellerTag?: string;
+    safeContact?: string;
+  }) => {
+    const updated = await waylineApi.updateProfile(payload);
+    setUser(updated);
+    setStatusMessage('Profile updated.');
   };
 
   const logout = () => {
@@ -225,6 +237,13 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     setStatusMessage(`Blocked ${name}.`);
   };
 
+  const unblockUser = async (userId: string) => {
+    if (!user) return;
+    await waylineApi.unblockUser(userId);
+    setBlockedUserIds((prev) => prev.filter((id) => id !== userId));
+    setStatusMessage('User unblocked.');
+  };
+
   return (
     <WaylineContext.Provider
       value={{
@@ -232,6 +251,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
         authLoading,
         loginWithCredentials,
         googleSignIn,
+        updateProfile,
         signupAccount,
         logout,
         travelDate,
@@ -251,6 +271,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
         refreshConnections,
         blockedUserIds,
         blockUser,
+        unblockUser,
         statusMessage,
         setStatusMessage,
       }}

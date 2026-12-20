@@ -177,10 +177,14 @@ class UserSignup(BaseModel):
 
 
 class GoogleAuthRequest(BaseModel):
-    email: str
-    displayName: str
+    credential: str
     dob: str
-    publicHandle: Optional[str] = None
+    confirmAdult: bool = False
+
+
+class ProfileUpdate(BaseModel):
+    displayName: Optional[str] = None
+    travellerTag: Optional[str] = None
     safeContact: Optional[str] = None
 
 
