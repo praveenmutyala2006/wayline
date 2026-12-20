@@ -84,6 +84,7 @@ Written in a straightforward, decision-first style so anyone reviewing the repo 
 - [docs/api-contracts.md](docs/api-contracts.md) — All auth, trip, matching, connection, E2EE key exchange, and nearby-hub endpoints.
 - [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — Partial-route matching, mutual-consent identity lock, client-side E2EE (`ECDH P-256 + AES-GCM`), and AWS safeguards.
 - [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Verified checks, pre-release audit fixes, tools not run locally, and known limitations / next steps.
+- [docs/submission.md](docs/submission.md) — Copy-paste ready hackathon submission writeup and 2-minute demo walkthrough.
 
 ---
 
