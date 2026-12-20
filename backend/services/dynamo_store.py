@@ -188,6 +188,23 @@ class DynamoDBStore:
         ).get("Items")
         return items[0]["displayName"] if items else None
 
+    def set_user_public_key(self, user_id: str, public_key: str) -> None:
+        items = self.connections_table.scan(
+            FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
+        ).get("Items")
+        if items:
+            self.connections_table.update_item(
+                Key={"connectionId": items[0]["connectionId"]},
+                UpdateExpression="SET publicKey = :k",
+                ExpressionAttributeValues={":k": public_key},
+            )
+
+    def get_user_public_key(self, user_id: str) -> Optional[str]:
+        items = self.connections_table.scan(
+            FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
+        ).get("Items")
+        return items[0].get("publicKey") if items else None
+
     def has_user_by_email(self, email: str) -> bool:
         norm_email = email.strip().lower()
         row = self.connections_table.get_item(Key={"connectionId": f"USER#{norm_email}"}).get("Item")

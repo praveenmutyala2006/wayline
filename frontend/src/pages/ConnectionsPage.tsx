@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Ban, Bell, Check, Clock, Lock, MessageSquare, Send, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
+import { decryptEnvelope, encryptForPeer } from '../lib/e2ee';
 import type { ChatMessage } from '../types/wayline';
 
 type TabKey = 'received' | 'sent' | 'connected';
@@ -38,6 +39,7 @@ export function ConnectionsPage() {
   }, [received.length, sent.length, connected.length, tabInitialized, user]);
   const [openChatId, setOpenChatId] = useState<string | null>(null);
   const [messagesByConn, setMessagesByConn] = useState<Record<string, ChatMessage[]>>({});
+  const [peerKeys, setPeerKeys] = useState<Record<string, string | null>>({});
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -56,23 +58,38 @@ export function ConnectionsPage() {
   };
 
   useEffect(() => {
-    if (!openChatId) return;
-    waylineApi
-      .listMessages(openChatId)
-      .then((msgs) => setMessagesByConn((prev) => ({ ...prev, [openChatId]: msgs })))
+    if (!openChatId || !user) return;
+    Promise.all([
+      waylineApi.listMessages(openChatId),
+      waylineApi.getPeerKey(openChatId).catch(() => ({ peerPublicKey: null })),
+    ])
+      .then(async ([msgs, keyRes]) => {
+        const peerKey = keyRes.peerPublicKey;
+        setPeerKeys((prev) => ({ ...prev, [openChatId]: peerKey }));
+        const decrypted = await Promise.all(
+          msgs.map(async (m) => {
+            const res = await decryptEnvelope(user.userId, m.senderId, peerKey, m.body);
+            return { ...m, body: res.text };
+          })
+        );
+        setMessagesByConn((prev) => ({ ...prev, [openChatId]: decrypted }));
+      })
       .catch(() => {});
-  }, [openChatId]);
+  }, [openChatId, user]);
 
   const handleSend = async (e: FormEvent, connectionId: string) => {
     e.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() || !user) return;
+    const plain = draft.trim();
     setSending(true);
     setActionError('');
     try {
-      const msg = await waylineApi.sendMessage(connectionId, draft.trim());
+      const peerKey = peerKeys[connectionId] ?? null;
+      const payloadBody = peerKey ? await encryptForPeer(user.userId, peerKey, plain) : plain;
+      const msg = await waylineApi.sendMessage(connectionId, payloadBody);
       setMessagesByConn((prev) => ({
         ...prev,
-        [connectionId]: [...(prev[connectionId] || []), msg],
+        [connectionId]: [...(prev[connectionId] || []), { ...msg, body: plain }],
       }));
       setDraft('');
     } catch (err) {
@@ -296,6 +313,14 @@ export function ConnectionsPage() {
 
                 {unlocked && chatOpen && (
                   <div className="rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-[var(--color-line)] pb-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--color-success)]">
+                        <Lock className="size-3" />
+                        {peerKeys[conn.connectionId]
+                          ? 'End-to-end encrypted (ECDH · AES-GCM)'
+                          : 'Encrypted in transit (TLS)'}
+                      </span>
+                    </div>
                     <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                       {msgs.length === 0 ? (
                         <p className="text-xs text-[var(--color-faint)]">

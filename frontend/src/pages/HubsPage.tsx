@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Clock, ExternalLink, MapPin, Plus, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
 import { waylineApi } from '../services/api';
-import type { TipCategory, TravelTip } from '../types/wayline';
+import type { NearbyPlacesResponse, TipCategory, TravelTip } from '../types/wayline';
 import CountUp from '../components/motion/CountUp';
 
 const HUBS = [
@@ -57,6 +57,9 @@ export function HubsPage() {
   const [selectedHub, setSelectedHub] = useState('all');
   const [category, setCategory] = useState<TipCategory | 'all'>('all');
   const [layoverMin, setLayoverMin] = useState(45);
+  const [radiusKm, setRadiusKm] = useState(5);
+  const [nearbyData, setNearbyData] = useState<NearbyPlacesResponse | null>(null);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
 
   const [newCategory, setNewCategory] = useState<TipCategory>('food');
   const [newWalk, setNewWalk] = useState(5);
@@ -74,6 +77,16 @@ export function HubsPage() {
       .catch(() => setTips([]));
   }, []);
 
+  useEffect(() => {
+    const hubId = selectedHub === 'all' ? 'kochi' : selectedHub;
+    setNearbyLoading(true);
+    waylineApi
+      .listNearbyPlaces(hubId, radiusKm)
+      .then((res) => setNearbyData(res))
+      .catch(() => setNearbyData(null))
+      .finally(() => setNearbyLoading(false));
+  }, [selectedHub, radiusKm]);
+
   const filtered = tips.filter((t) => {
     const hubMatch =
       selectedHub === 'all' ||
@@ -81,7 +94,8 @@ export function HubsPage() {
       t.locationId.toLowerCase().includes(selectedHub);
     const catMatch = category === 'all' || t.category === category;
     const walkMatch = t.estimatedMinutesNeeded <= layoverMin;
-    return hubMatch && catMatch && walkMatch;
+    const radiusMatch = (t.distanceKm ?? 0.5) <= radiusKm;
+    return hubMatch && catMatch && walkMatch && radiusMatch;
   });
 
   const userTips = filtered.filter((t) => t.sourceType !== 'external');
@@ -178,7 +192,7 @@ export function HubsPage() {
         </div>
       </div>
 
-      <search className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-3">
+      <search className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)] mb-1.5">
             Stop or station
@@ -225,6 +239,21 @@ export function HubsPage() {
             value={layoverMin}
             onChange={(e) => setLayoverMin(Number(e.target.value))}
             className="w-full accent-[var(--color-accent-3)] mt-2"
+          />
+        </div>
+
+        <div>
+          <label className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-faint)] mb-1.5">
+            Radius: <strong className="text-[var(--color-accent)]">{radiusKm} km</strong>
+          </label>
+          <input
+            type="range"
+            min={1}
+            max={25}
+            step={1}
+            value={radiusKm}
+            onChange={(e) => setRadiusKm(Number(e.target.value))}
+            className="w-full accent-[var(--color-accent)] mt-2"
           />
         </div>
       </search>
@@ -292,6 +321,60 @@ export function HubsPage() {
               </div>
             </article>
           ))
+        )}
+      </section>
+
+      {/* Nearby places to visit & eat (External · OpenStreetMap / curated) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--color-fg)]">
+              Places to visit & eat within {radiusKm} km {nearbyData ? `· ${nearbyData.hubLabel}` : ''}
+            </h2>
+            <p className="text-xs text-[var(--color-muted)]">
+              External map suggestions for layovers. Want company?{' '}
+              <Link to="/plan" className="font-semibold text-[var(--color-accent)] underline">
+                Find travellers passing through this stop
+              </Link>
+              .
+            </p>
+          </div>
+          <span className="font-mono text-[11px] text-[var(--color-faint)]">
+            {nearbyData?.source === 'external_osm' ? 'External · OpenStreetMap' : 'External · Hub guide'}
+          </span>
+        </div>
+
+        {nearbyLoading ? (
+          <div className="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)] p-4 text-xs text-[var(--color-muted)]">
+            Loading nearby places within {radiusKm} km...
+          </div>
+        ) : !nearbyData || nearbyData.places.length === 0 ? (
+          <div className="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface)] p-4 text-xs text-[var(--color-muted)]">
+            No nearby places listed within {radiusKm} km. Increase the radius slider to explore farther.
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {nearbyData.places.map((p) => (
+              <a
+                key={p.id}
+                href={p.mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="depth relative flex items-start justify-between gap-3 rounded-[14px] bg-[var(--color-surface)] p-4 hover:border-[var(--color-accent)] transition-colors"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <span className="rounded bg-[var(--color-accent)]/15 px-1.5 py-0.5 text-[var(--color-accent)] font-semibold">
+                      {p.category}
+                    </span>
+                    <span className="text-[var(--color-faint)]">{p.distanceKm} km away</span>
+                  </div>
+                  <p className="truncate text-sm font-semibold text-[var(--color-fg)]">{p.name}</p>
+                </div>
+                <ExternalLink className="size-3.5 shrink-0 text-[var(--color-muted)] mt-1" />
+              </a>
+            ))}
+          </div>
         )}
       </section>
 

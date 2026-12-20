@@ -534,3 +534,97 @@ def test_handle_suggestions_and_google_dob_gate(tmp_path: Path, monkeypatch):
     assert returning.status_code == 200
     assert "token" in returning.json()
     assert returning.json()["user"]["publicHandle"] == "@silver_fox99"
+
+
+def test_e2ee_key_exchange_and_nearby_hubs(tmp_path: Path, monkeypatch):
+    client = _client(tmp_path)
+    u1 = _signup(client, "u1@test.edu", "User One", "+919876543217").json()
+    u2 = _signup(client, "u2@test.edu", "User Two", "+919876543218").json()
+
+    # Register ECDH public keys
+    k1 = client.post(
+        "/auth/public-key",
+        headers={"Authorization": f"Bearer {u1['token']}"},
+        json={"publicKey": '{"kty":"EC","crv":"P-256","x":"testx1","y":"testy1"}'},
+    )
+    assert k1.status_code == 200
+    k2 = client.post(
+        "/auth/public-key",
+        headers={"Authorization": f"Bearer {u2['token']}"},
+        json={"publicKey": '{"kty":"EC","crv":"P-256","x":"testx2","y":"testy2"}'},
+    )
+    assert k2.status_code == 200
+
+    # Create journeys for u1 and u2, then connect and accept
+    j1 = client.post(
+        "/journeys",
+        headers={"Authorization": f"Bearer {u1['token']}"},
+        json={
+            "userId": u1["user"]["userId"],
+            "travellerName": "User One",
+            "origin": "Kochi",
+            "destination": "Kollam",
+            "travelDate": "2026-12-22",
+            "confirmAdult": True,
+            "legs": [{"legId": "l1", "mode": "train", "from": "Kochi", "to": "Kollam", "departureTime": "12:00", "arrivalTime": "15:00"}],
+        },
+    ).json()
+    j2 = client.post(
+        "/journeys",
+        headers={"Authorization": f"Bearer {u2['token']}"},
+        json={
+            "userId": u2["user"]["userId"],
+            "travellerName": "User Two",
+            "origin": "Kochi",
+            "destination": "Kollam",
+            "travelDate": "2026-12-22",
+            "confirmAdult": True,
+            "legs": [{"legId": "l2", "mode": "train", "from": "Kochi", "to": "Kollam", "departureTime": "12:05", "arrivalTime": "15:05"}],
+        },
+    ).json()
+
+    c_resp = client.post(
+        "/connections",
+        headers={"Authorization": f"Bearer {u1['token']}"},
+        json={
+            "requesterId": u1["user"]["userId"],
+            "requesterName": "User One",
+            "receiverId": u2["user"]["userId"],
+            "receiverName": "User Two",
+            "journeyId": j1["journeyId"],
+            "targetJourneyId": j2["journeyId"],
+            "matchedSegment": {"from": "Kochi", "to": "Kollam", "mode": "train"},
+        },
+    )
+    assert c_resp.status_code == 201
+    cid = c_resp.json()["connectionId"]
+
+    # Peer key blocked before acceptance
+    assert client.get(
+        f"/connections/{cid}/peer-key",
+        headers={"Authorization": f"Bearer {u1['token']}"},
+    ).status_code == 403
+
+    # Accept and fetch peer key
+    client.patch(
+        f"/connections/{cid}",
+        headers={"Authorization": f"Bearer {u2['token']}"},
+        json={"status": "accepted"},
+    )
+    pk = client.get(
+        f"/connections/{cid}/peer-key",
+        headers={"Authorization": f"Bearer {u1['token']}"},
+    )
+    assert pk.status_code == 200
+    assert "testx2" in pk.json()["peerPublicKey"]
+
+    # Nearby hubs endpoint returns curated fallback if Overpass is unreachable
+    def _fail_urlopen(*a, **kw):
+        raise OSError("offline")
+
+    monkeypatch.setattr("handlers.local_api.urlopen", _fail_urlopen)
+    nearby = client.get("/hubs/nearby?hub=kochi&radiusKm=5")
+    assert nearby.status_code == 200
+    body = nearby.json()
+    assert body["hub"] == "kochi"
+    assert all(p["distanceKm"] <= 5 for p in body["places"])

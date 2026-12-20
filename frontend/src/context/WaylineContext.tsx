@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { getAuthToken, setAuthToken, waylineApi } from '../services/api';
+import { getOrCreateKeyPair } from '../lib/e2ee';
 import type {
   Connection,
   Journey,
@@ -139,6 +140,17 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
       // ignore if offline
     }
   };
+
+  useEffect(() => {
+    if (!user) return;
+    getOrCreateKeyPair(user.userId)
+      .then((pair) => {
+        if (pair?.pub) {
+          return waylineApi.setPublicKey(JSON.stringify(pair.pub));
+        }
+      })
+      .catch(() => {});
+  }, [user?.userId]);
 
   useEffect(() => {
     const token = getAuthToken();

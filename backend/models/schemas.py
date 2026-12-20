@@ -55,6 +55,7 @@ class JourneyCreate(BaseModel):
     maxWaitMinutes: int = Field(default=60, ge=5, le=240)
     companionsMin: int = Field(default=1, ge=1, le=10)
     companionsMax: int = Field(default=3, ge=1, le=10)
+    layoverIntent: Optional[str] = Field(default=None, max_length=60)
     visitablePlaces: list[str] = Field(default_factory=list, max_length=20)
     legs: list[JourneyLeg] = Field(..., min_length=1, max_length=12)
 
@@ -137,7 +138,11 @@ class ConnectionUpdate(BaseModel):
 
 
 class ChatMessageCreate(BaseModel):
-    body: str = Field(..., min_length=1, max_length=500)
+    body: str = Field(..., min_length=1, max_length=2500)
+
+
+class PublicKeyUpdate(BaseModel):
+    publicKey: str = Field(..., min_length=20, max_length=1500)
 
 
 class ChatMessage(BaseModel):
@@ -167,6 +172,7 @@ class TravelTipCreate(BaseModel):
     authorName: str
     lastObservedAt: str
     estimatedMinutesNeeded: int = 15
+    distanceKm: float = Field(default=0.5, ge=0.1, le=50.0)
     sourceType: Literal["user", "external"] = "user"
     externalUrl: Optional[str] = None
 

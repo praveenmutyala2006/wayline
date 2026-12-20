@@ -166,6 +166,8 @@ class SQLiteStore:
                 "ALTER TABLE tips ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0",
                 "ALTER TABLE tips ADD COLUMN sourceType TEXT NOT NULL DEFAULT 'user'",
                 "ALTER TABLE tips ADD COLUMN externalUrl TEXT",
+                "ALTER TABLE tips ADD COLUMN distanceKm REAL NOT NULL DEFAULT 0.5",
+                "ALTER TABLE users ADD COLUMN publicKey TEXT",
             ):
                 try:
                     conn.execute(stmt)
@@ -503,6 +505,15 @@ class SQLiteStore:
         with self._connect() as conn:
             row = conn.execute("SELECT displayName FROM users WHERE userId = ?", (user_id,)).fetchone()
             return row["displayName"] if row else None
+
+    def set_user_public_key(self, user_id: str, public_key: str) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE users SET publicKey = ? WHERE userId = ?", (public_key, user_id))
+
+    def get_user_public_key(self, user_id: str) -> Optional[str]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT publicKey FROM users WHERE userId = ?", (user_id,)).fetchone()
+            return row["publicKey"] if row and "publicKey" in row.keys() else None
 
     def _row_to_journey(self, row: sqlite3.Row) -> Journey:
         raw_c = row["constraintsJson"] if "constraintsJson" in row.keys() and row["constraintsJson"] else "{}"

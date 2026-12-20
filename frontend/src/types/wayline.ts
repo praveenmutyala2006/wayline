@@ -113,8 +113,25 @@ export interface TravelTip {
   lastObservedAt: string;
   helpfulCount: number;
   estimatedMinutesNeeded: number;
+  distanceKm?: number;
   sourceType?: 'user' | 'external';
   externalUrl?: string | null;
+}
+
+export interface NearbyPlace {
+  id: string;
+  name: string;
+  category: string;
+  distanceKm: number;
+  mapUrl: string;
+}
+
+export interface NearbyPlacesResponse {
+  hub: string;
+  hubLabel: string;
+  radiusKm: number;
+  source: 'external_osm' | 'external_curated';
+  places: NearbyPlace[];
 }
 
 export interface ChatMessage {

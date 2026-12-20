@@ -84,5 +84,13 @@ npm run dev
 
 ## Tech stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Three.js, COBE, Vanta.js, Lucide Icons, self-hosted `Manrope` and `JetBrains Mono`.
-- **Backend & Cloud:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS SAM, API Gateway, Lambda, DynamoDB, Amplify Hosting.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Three.js, COBE, Vanta.js, Lucide Icons, self-hosted `Manrope` and `JetBrains Mono`, Web Crypto API (ECDH P-256 + AES-GCM).
+- **Backend & Cloud:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS SAM, API Gateway, Lambda, DynamoDB, Amplify Hosting, OpenStreetMap Overpass API.
+
+---
+
+## Production Roadmap
+
+- **Cold-Start & Single-Player Utility:** Wayline delivers immediate value even with zero matches via radius-based transfer hub guides, OpenStreetMap nearby places, and delay re-matching, while targeting high-density university and commuter corridors first to build route liquidity.
+- **Trust & Verification Beyond Self-Attestation:** Next milestone adds optional verified `.edu` / corporate email badges, phone OTP verification, and live station check-ins without exposing personal names or numbers prior to mutual consent.
+- **Real-Time Transit Schedules:** Integrate live rail/flight/bus feed APIs (e.g., GTFS / aviation & rail status feeds) so service numbers and delay adjustments auto-populate instead of relying on manual entry.

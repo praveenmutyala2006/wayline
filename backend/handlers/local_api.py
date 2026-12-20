@@ -21,6 +21,7 @@ from models.schemas import (
     GoogleAuthRequest,
     JourneyCreate,
     ProfileUpdate,
+    PublicKeyUpdate,
     TravelTipCreate,
     UserLogin,
     UserPublic,
@@ -479,6 +480,27 @@ def list_connections(user: UserPublic = Depends(require_user)):
     return [c.model_dump() for c in get_store().list_connections(user.userId)]
 
 
+@app.post("/auth/public-key")
+def set_public_key(payload: PublicKeyUpdate, user: UserPublic = Depends(require_user)):
+    db = get_store()
+    if hasattr(db, "set_user_public_key"):
+        db.set_user_public_key(user.userId, payload.publicKey)
+    return {"status": "ok"}
+
+
+@app.get("/connections/{connection_id}/peer-key")
+def get_peer_key(connection_id: str, user: UserPublic = Depends(require_user)):
+    db = get_store()
+    conn = db.get_connection(connection_id)
+    if not conn or user.userId not in (conn.requesterId, conn.receiverId):
+        raise HTTPException(status_code=403, detail="Not authorized.")
+    if conn.status != "accepted":
+        raise HTTPException(status_code=403, detail="Peer key only available after mutual acceptance.")
+    peer_id = conn.receiverId if conn.requesterId == user.userId else conn.requesterId
+    peer_key = db.get_user_public_key(peer_id) if hasattr(db, "get_user_public_key") else None
+    return {"peerPublicKey": peer_key}
+
+
 @app.patch("/connections/{connection_id}")
 def update_connection(
     connection_id: str,
@@ -530,6 +552,142 @@ def unblock_user(blocked_user_id: str, user: UserPublic = Depends(require_user))
     if hasattr(db, "unblock_user"):
         db.unblock_user(user.userId, blocked_user_id)
     return {"status": "unblocked", "blockedUserId": blocked_user_id}
+
+
+_HUB_COORDS = {
+    "kochi": (9.9698, 76.2903, "Kochi (Ernakulam / COK)"),
+    "kayamkulam": (9.1740, 76.5015, "Kayamkulam Junction"),
+    "hyderabad": (17.4399, 78.4983, "Hyderabad (RGIA / SC)"),
+    "bengaluru": (12.9781, 77.5697, "Bengaluru (KSR / BLR)"),
+    "mumbai": (19.0176, 72.8432, "Mumbai (CSMT / Dadar)"),
+    "delhi": (28.6428, 77.2191, "New Delhi (NDLS / IGI)"),
+}
+
+_CURATED_NEARBY_PLACES = {
+    "kochi": [
+        {"id": "ext_kochi_1", "name": "Marine Drive Promenade", "category": "Sightseeing", "distanceKm": 2.4, "lat": 9.9773, "lon": 76.2762},
+        {"id": "ext_kochi_2", "name": "Subhash Bose Park", "category": "Park", "distanceKm": 1.6, "lat": 9.9718, "lon": 76.2788},
+        {"id": "ext_kochi_3", "name": "Fort Kochi Jetty & Waterfront", "category": "Sightseeing", "distanceKm": 5.8, "lat": 9.9658, "lon": 76.2421},
+        {"id": "ext_kochi_4", "name": "Lulu Mall Food Court", "category": "Food & Mall", "distanceKm": 8.9, "lat": 10.0274, "lon": 76.3082},
+    ],
+    "hyderabad": [
+        {"id": "ext_hyd_1", "name": "Secunderabad Clock Tower Garden", "category": "Park", "distanceKm": 0.9, "lat": 17.4418, "lon": 78.4969},
+        {"id": "ext_hyd_2", "name": "Hussain Sagar Tank Bund", "category": "Sightseeing", "distanceKm": 4.2, "lat": 17.4239, "lon": 78.4738},
+        {"id": "ext_hyd_3", "name": "Birla Mandir & Planetarium", "category": "Sightseeing", "distanceKm": 6.1, "lat": 17.4062, "lon": 78.4691},
+        {"id": "ext_hyd_4", "name": "Charminar & Laad Bazaar", "category": "Heritage", "distanceKm": 9.4, "lat": 17.3616, "lon": 78.4747},
+    ],
+    "mumbai": [
+        {"id": "ext_bom_1", "name": "Shivaji Park Seafront", "category": "Park", "distanceKm": 1.5, "lat": 19.0269, "lon": 72.8384},
+        {"id": "ext_bom_2", "name": "Siddhivinayak Precinct", "category": "Landmark", "distanceKm": 1.2, "lat": 19.0169, "lon": 72.8304},
+        {"id": "ext_bom_3", "name": "Bandra Bandstand Promenade", "category": "Sightseeing", "distanceKm": 5.4, "lat": 19.0427, "lon": 72.8195},
+        {"id": "ext_bom_4", "name": "Gateway of India & Colaba", "category": "Heritage", "distanceKm": 11.8, "lat": 18.9220, "lon": 72.8347},
+    ],
+    "delhi": [
+        {"id": "ext_del_1", "name": "Connaught Place Inner Circle", "category": "Food & Shops", "distanceKm": 1.3, "lat": 28.6315, "lon": 77.2167},
+        {"id": "ext_del_2", "name": "Jantar Mantar Observatory", "category": "Heritage", "distanceKm": 2.1, "lat": 28.6271, "lon": 77.2166},
+        {"id": "ext_del_3", "name": "India Gate Lawns", "category": "Sightseeing", "distanceKm": 4.2, "lat": 28.6129, "lon": 77.2295},
+        {"id": "ext_del_4", "name": "Humayun's Tomb Gardens", "category": "Heritage", "distanceKm": 7.6, "lat": 28.5933, "lon": 77.2507},
+    ],
+    "bengaluru": [
+        {"id": "ext_blr_1", "name": "Freedom Park", "category": "Park", "distanceKm": 1.4, "lat": 12.9788, "lon": 77.5815},
+        {"id": "ext_blr_2", "name": "Cubbon Park", "category": "Park", "distanceKm": 2.8, "lat": 12.9763, "lon": 77.5929},
+        {"id": "ext_blr_3", "name": "Lalbagh Botanical Garden", "category": "Sightseeing", "distanceKm": 4.5, "lat": 12.9507, "lon": 77.5848},
+    ],
+    "kayamkulam": [
+        {"id": "ext_kyj_1", "name": "Kayamkulam Station East Market", "category": "Food & Shops", "distanceKm": 0.4, "lat": 9.1752, "lon": 76.5032},
+        {"id": "ext_kyj_2", "name": "Krishnapuram Palace Museum", "category": "Heritage", "distanceKm": 3.1, "lat": 9.1489, "lon": 76.5071},
+        {"id": "ext_kyj_3", "name": "Kayamkulam Lake Backwaters", "category": "Sightseeing", "distanceKm": 4.8, "lat": 9.1670, "lon": 76.4620},
+    ],
+}
+_NEARBY_CACHE: dict[tuple[str, int], tuple[float, dict]] = {}
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    import math
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.asin(math.sqrt(a)), 1)
+
+
+@app.get("/hubs/nearby")
+def list_nearby_places(
+    hub: str = Query(default="kochi"),
+    radiusKm: int = Query(default=5, ge=1, le=25),
+):
+    import time as _time
+    hub_key = hub.strip().lower()
+    if hub_key not in _HUB_COORDS:
+        hub_key = "kochi"
+    lat, lon, hub_label = _HUB_COORDS[hub_key]
+    cache_key = (hub_key, radiusKm)
+    cached = _NEARBY_CACHE.get(cache_key)
+    if cached and (_time.time() - cached[0] < 600):
+        return cached[1]
+
+    radius_m = radiusKm * 1000
+    overpass_q = (
+        f"[out:json][timeout:3];"
+        f"(node[\"amenity\"~\"cafe|restaurant\"](around:{radius_m},{lat},{lon});"
+        f"node[\"tourism\"~\"attraction|museum|viewpoint\"](around:{radius_m},{lat},{lon}););"
+        f"out 8;"
+    )
+    places = []
+    source = "external_curated"
+    try:
+        req = Request(
+            "https://overpass-api.de/api/interpreter",
+            data=urlencode({"data": overpass_q}).encode("utf-8"),
+            headers={"User-Agent": "Wayline/1.0"},
+        )
+        with urlopen(req, timeout=3.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        seen = set()
+        for el in data.get("elements", []):
+            tags = el.get("tags") or {}
+            name = tags.get("name")
+            if not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            plat, plon = el.get("lat"), el.get("lon")
+            if plat is None or plon is None:
+                continue
+            cat = (tags.get("tourism") or tags.get("amenity") or "place").replace("_", " ").title()
+            places.append({
+                "id": f"osm_{el.get('id')}",
+                "name": name,
+                "category": cat,
+                "distanceKm": _haversine_km(lat, lon, float(plat), float(plon)),
+                "mapUrl": f"https://www.openstreetmap.org/?mlat={plat}&mlon={plon}#map=16/{plat}/{plon}",
+            })
+        places.sort(key=lambda p: p["distanceKm"])
+        if places:
+            source = "external_osm"
+            places = places[:6]
+    except Exception:
+        places = []
+
+    if not places:
+        places = [
+            {
+                **p,
+                "mapUrl": f"https://www.openstreetmap.org/?mlat={p['lat']}&mlon={p['lon']}#map=15/{p['lat']}/{p['lon']}",
+            }
+            for p in _CURATED_NEARBY_PLACES.get(hub_key, [])
+            if p["distanceKm"] <= radiusKm
+        ]
+
+    result = {
+        "hub": hub_key,
+        "hubLabel": hub_label,
+        "radiusKm": radiusKm,
+        "source": source,
+        "places": places,
+    }
+    _NEARBY_CACHE[cache_key] = (_time.time(), result)
+    return result
 
 
 @app.get("/tips")

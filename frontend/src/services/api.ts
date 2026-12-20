@@ -5,6 +5,7 @@ import type {
   Journey,
   JourneyLeg,
   MatchResult,
+  NearbyPlacesResponse,
   SafetyShare,
   TravelTip,
   UserPublic,
@@ -179,6 +180,13 @@ export const waylineApi = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  setPublicKey: (publicKey: string) =>
+    request<{ status: string }>('/auth/public-key', {
+      method: 'POST',
+      body: JSON.stringify({ publicKey }),
+    }),
+  getPeerKey: (connectionId: string) =>
+    request<{ peerPublicKey: string | null }>(`/connections/${connectionId}/peer-key`),
   listMessages: (connectionId: string) =>
     request<ChatMessage[]>(`/connections/${connectionId}/messages`),
   sendMessage: (connectionId: string, body: string) =>
@@ -192,6 +200,8 @@ export const waylineApi = {
     request<{ shareId: string; journeyId: string; hubSummary: string; expiresAt: string; createdAt: string }>(
       `/safety-share/${shareId}`
     ),
+  listNearbyPlaces: (hub: string, radiusKm: number) =>
+    request<NearbyPlacesResponse>(`/hubs/nearby?hub=${encodeURIComponent(hub)}&radiusKm=${radiusKm}`),
   listTips: (params?: { location?: string; category?: string; maxMinutes?: number }) => {
     const qs = new URLSearchParams();
     if (params?.location) qs.set('location', params.location);
