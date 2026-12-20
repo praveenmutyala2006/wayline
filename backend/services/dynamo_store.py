@@ -147,7 +147,22 @@ class DynamoDBStore:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         if self.connections_table.get_item(Key={"connectionId": f"REVOKED#{token_hash}"}).get("Item"):
             return None
-        return self._auth_helper._verify_stateless_token(token)
+        user = self._auth_helper._verify_stateless_token(token)
+        if not user:
+            return None
+        row = self.connections_table.get_item(
+            Key={"connectionId": f"USER#{user.email.strip().lower()}"}
+        ).get("Item")
+        if row:
+            return UserPublic(
+                userId=row["userId"],
+                email=row["email"],
+                displayName=row["displayName"],
+                publicHandle=row.get("publicHandle", f"@{row['email'].split('@')[0]}"),
+                travellerTag=row["travellerTag"],
+                safeContact=row["safeContact"],
+            )
+        return user
 
     def get_safe_contact(self, user_id: str) -> Optional[str]:
         items = self.connections_table.scan(
