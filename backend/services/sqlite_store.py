@@ -342,7 +342,7 @@ class SQLiteStore:
             token = self._issue_token(user_pub)
             expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
             conn.execute(
-                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
                 (token, uid, expires),
             )
         return AuthResponse(token=token, user=user_pub)
@@ -365,10 +365,16 @@ class SQLiteStore:
             token = self._issue_token(user_pub)
             expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
             conn.execute(
-                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
                 (token, row["userId"], expires),
             )
             return AuthResponse(token=token, user=user_pub)
+
+    def has_user_by_email(self, email: str) -> bool:
+        norm_email = email.strip().lower()
+        with self._connect() as conn:
+            row = conn.execute("SELECT 1 FROM users WHERE email = ?", (norm_email,)).fetchone()
+            return row is not None
 
     def google_auth_user(self, email: str, display_name: str, age: int, public_handle: Optional[str] = None, safe_contact: Optional[str] = None) -> AuthResponse:
         norm_email = email.strip().lower()
@@ -411,7 +417,7 @@ class SQLiteStore:
             token = self._issue_token(user_pub)
             expires = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
             conn.execute(
-                "INSERT INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO sessions (token, userId, expiresAt) VALUES (?, ?, ?)",
                 (token, user_pub.userId, expires),
             )
             return AuthResponse(token=token, user=user_pub)

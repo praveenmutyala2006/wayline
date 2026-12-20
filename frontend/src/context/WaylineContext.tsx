@@ -62,11 +62,11 @@ interface WaylineContextValue {
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   googleSignIn: (payload: {
     credential: string;
-    dob: string;
-    confirmAdult: boolean;
+    dob?: string;
+    confirmAdult?: boolean;
     publicHandle?: string;
     safeContact?: string;
-  }) => Promise<void>;
+  }) => Promise<{ needsSetup: boolean; email?: string; name?: string }>;
   updateProfile: (payload: {
     publicHandle?: string;
     displayName?: string;
@@ -194,19 +194,23 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const googleSignIn = async (payload: {
     credential: string;
-    dob: string;
-    confirmAdult: boolean;
+    dob?: string;
+    confirmAdult?: boolean;
     publicHandle?: string;
     safeContact?: string;
-  }) => {
-    const auth = await waylineApi.googleAuth(payload);
-    setAuthToken(auth.token);
-    setUser(auth.user);
+  }): Promise<{ needsSetup: boolean; email?: string; name?: string }> => {
+    const res = await waylineApi.googleAuth(payload);
+    if (!('token' in res)) {
+      return { needsSetup: true, email: res.email, name: res.name };
+    }
+    setAuthToken(res.token);
+    setUser(res.user);
     setActiveJourney(null);
     setMatches([]);
     setDelayMinutes(0);
     await loadUserData();
-    setStatusMessage(`Signed in with Google as ${auth.user.publicHandle}.`);
+    setStatusMessage(`Signed in with Google as ${res.user.publicHandle}.`);
+    return { needsSetup: false };
   };
 
   const updateProfile = async (payload: {

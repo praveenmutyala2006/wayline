@@ -122,18 +122,33 @@ export function AuthPage() {
       if (!window.google?.accounts?.id || !googleBtnRef.current) return;
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: (res) => {
+        callback: async (res) => {
           setGError('');
-          setGDob('');
-          setGConfirmAdult(false);
-          setPendingGoogleCredential(res.credential);
+          setError('');
+          setLoading(true);
+          try {
+            const result = await googleSignIn({ credential: res.credential });
+            if (!result.needsSetup) {
+              navigate('/plan');
+              return;
+            }
+            setGDob('');
+            setGConfirmAdult(false);
+            setGHandle('');
+            setGPhone('');
+            setPendingGoogleCredential(res.credential);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+          } finally {
+            setLoading(false);
+          }
         },
       });
       googleBtnRef.current.innerHTML = '';
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         theme: 'outline',
         size: 'medium',
-        text: 'continue_with',
+        text: mode === 'login' ? 'signin_with' : 'signup_with',
       });
     };
     if (window.google?.accounts?.id) {
@@ -148,7 +163,7 @@ export function AuthPage() {
     script.defer = true;
     script.onload = renderGoogle;
     document.head.appendChild(script);
-  }, []);
+  }, [mode]);
 
   const handleSuggestTag = async () => {
     setSuggesting(true);

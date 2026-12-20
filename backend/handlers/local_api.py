@@ -168,9 +168,6 @@ def signup(payload: UserSignup):
 
 @app.post("/auth/google")
 def google_auth(payload: GoogleAuthRequest):
-    if not payload.confirmAdult:
-        raise HTTPException(status_code=400, detail="Confirm you are 18 or older to continue.")
-    age = _validate_dob_18_plus(payload.dob)
     try:
         qs = urlencode({"id_token": payload.credential})
         with urlopen(f"https://oauth2.googleapis.com/tokeninfo?{qs}", timeout=5) as resp:
@@ -186,24 +183,44 @@ def google_auth(payload: GoogleAuthRequest):
     if info.get("email_verified") not in ("true", True) or not info.get("email"):
         raise HTTPException(status_code=401, detail="Verified Google email required.")
 
+    db = get_store()
+    if not hasattr(db, "google_auth_user"):
+        raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
+
+    display_name = info.get("name") or info["email"].split("@")[0]
+    exists = hasattr(db, "has_user_by_email") and db.has_user_by_email(info["email"])
+    if exists:
+        return db.google_auth_user(
+            email=info["email"],
+            display_name=display_name,
+            age=18,
+        ).model_dump()
+
+    if not payload.dob and not payload.confirmAdult:
+        return {
+            "needsSetup": True,
+            "email": info["email"],
+            "name": display_name,
+        }
+    if not payload.confirmAdult or not payload.dob:
+        raise HTTPException(status_code=400, detail="Enter your date of birth and confirm you are 18 or older.")
+
+    age = _validate_dob_18_plus(payload.dob)
     adj = random.choice(_HANDLE_ADJECTIVES)
     noun = random.choice(_HANDLE_NOUNS)
     num = random.randint(10, 99)
     handle = payload.publicHandle or f"@{adj}_{noun}{num}"
     contact = payload.safeContact or f"Wayline handle: {handle} (update phone in Profile)"
-    db = get_store()
-    if hasattr(db, "google_auth_user"):
-        try:
-            return db.google_auth_user(
-                email=info["email"],
-                display_name=info.get("name") or info["email"].split("@")[0],
-                age=age,
-                public_handle=handle,
-                safe_contact=contact,
-            ).model_dump()
-        except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-    raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
+    try:
+        return db.google_auth_user(
+            email=info["email"],
+            display_name=display_name,
+            age=age,
+            public_handle=handle,
+            safe_contact=contact,
+        ).model_dump()
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.post("/auth/google-verify-age")

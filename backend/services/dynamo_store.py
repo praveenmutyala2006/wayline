@@ -184,6 +184,11 @@ class DynamoDBStore:
         ).get("Items")
         return items[0]["displayName"] if items else None
 
+    def has_user_by_email(self, email: str) -> bool:
+        norm_email = email.strip().lower()
+        row = self.connections_table.get_item(Key={"connectionId": f"USER#{norm_email}"}).get("Item")
+        return row is not None
+
     def google_auth_user(
         self,
         email: str,

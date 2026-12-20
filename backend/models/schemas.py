@@ -224,7 +224,7 @@ def _normalize_handle(v: Optional[str]) -> Optional[str]:
 
 class GoogleAuthRequest(BaseModel):
     credential: str
-    dob: str
+    dob: Optional[str] = None
     confirmAdult: bool = False
     publicHandle: Optional[str] = Field(default=None, max_length=32)
     safeContact: Optional[str] = Field(default=None, max_length=120)

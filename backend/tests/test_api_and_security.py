@@ -468,7 +468,10 @@ def test_tip_validation_and_dislike_autohide(tmp_path: Path):
     assert all(t["tipId"] != tip["tipId"] for t in remaining)
 
 
-def test_handle_suggestions_and_google_dob_gate(tmp_path: Path):
+def test_handle_suggestions_and_google_dob_gate(tmp_path: Path, monkeypatch):
+    import json as _json
+    from unittest.mock import MagicMock
+
     client = _client(tmp_path)
     res = client.get("/auth/suggest-handle")
     assert res.status_code == 200
@@ -476,22 +479,58 @@ def test_handle_suggestions_and_google_dob_gate(tmp_path: Path):
     assert len(suggestions) == 3
     assert all(s.startswith("@") and "_" in s for s in suggestions)
 
-    # Unchecked 18+ or under-18 DOB must be rejected on Google sign-in
-    minor_g = client.post(
-        "/auth/google",
-        json={"credential": "fake-token", "dob": "2012-05-01", "confirmAdult": True},
-    )
-    assert minor_g.status_code == 400
-
-    unconfirmed_g = client.post(
-        "/auth/google",
-        json={"credential": "fake-token", "dob": "2000-04-15", "confirmAdult": False},
-    )
-    assert unconfirmed_g.status_code == 400
-
     # Invalid Google token rejected with 401
     bad_tok = client.post(
         "/auth/google",
         json={"credential": "invalid-google-jwt", "dob": "2000-04-15", "confirmAdult": True},
     )
     assert bad_tok.status_code == 401
+
+    # Mock Google tokeninfo for a verified Google account
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = _json.dumps({
+        "iss": "https://accounts.google.com",
+        "email_verified": "true",
+        "email": "guser@example.com",
+        "name": "G User",
+    }).encode("utf-8")
+    mock_resp.__enter__ = lambda s: s
+    mock_resp.__exit__ = lambda s, *a: False
+    monkeypatch.setattr("handlers.local_api.urlopen", lambda *a, **kw: mock_resp)
+
+    # First-time Google user without DOB gets needsSetup: True
+    first_try = client.post("/auth/google", json={"credential": "valid-google-jwt"})
+    assert first_try.status_code == 200
+    assert first_try.json()["needsSetup"] is True
+
+    # Under-18 DOB or unconfirmed 18+ rejected on Google signup
+    minor_g = client.post(
+        "/auth/google",
+        json={"credential": "valid-google-jwt", "dob": "2012-05-01", "confirmAdult": True},
+    )
+    assert minor_g.status_code == 400
+
+    unconfirmed_g = client.post(
+        "/auth/google",
+        json={"credential": "valid-google-jwt", "dob": "2000-04-15", "confirmAdult": False},
+    )
+    assert unconfirmed_g.status_code == 400
+
+    # Complete first-time setup with custom @tag
+    created = client.post(
+        "/auth/google",
+        json={
+            "credential": "valid-google-jwt",
+            "dob": "2000-04-15",
+            "confirmAdult": True,
+            "publicHandle": "silver_fox99",
+        },
+    )
+    assert created.status_code == 200
+    assert created.json()["user"]["publicHandle"] == "@silver_fox99"
+
+    # Returning Google user signs right in without DOB or @tag
+    returning = client.post("/auth/google", json={"credential": "valid-google-jwt"})
+    assert returning.status_code == 200
+    assert "token" in returning.json()
+    assert returning.json()["user"]["publicHandle"] == "@silver_fox99"

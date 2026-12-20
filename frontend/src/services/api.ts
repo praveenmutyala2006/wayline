@@ -99,12 +99,12 @@ export const waylineApi = {
     }),
   googleAuth: (payload: {
     credential: string;
-    dob: string;
-    confirmAdult: boolean;
+    dob?: string;
+    confirmAdult?: boolean;
     publicHandle?: string;
     safeContact?: string;
   }) =>
-    request<AuthResponse>('/auth/google', {
+    request<AuthResponse | { needsSetup: true; email: string; name?: string }>('/auth/google', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
