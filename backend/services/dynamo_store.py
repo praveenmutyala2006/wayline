@@ -85,7 +85,6 @@ class DynamoDBStore:
             raise ValueError("An account with this email already exists.")
         dup_handle = self.connections_table.scan(
             FilterExpression=Attr("recordType").eq("USER") & Attr("publicHandle").eq(public_handle),
-            Limit=1,
         ).get("Items")
         if dup_handle:
             raise ValueError(f"Public handle {public_handle} is already taken.")
@@ -138,14 +137,12 @@ class DynamoDBStore:
     def get_safe_contact(self, user_id: str) -> Optional[str]:
         items = self.connections_table.scan(
             FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
-            Limit=1,
         ).get("Items")
         return items[0]["safeContact"] if items else None
 
     def get_user_public_handle(self, user_id: str) -> str:
         items = self.connections_table.scan(
             FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
-            Limit=1,
         ).get("Items")
         if not items:
             return "@traveller"
@@ -154,7 +151,6 @@ class DynamoDBStore:
     def get_user_display_name(self, user_id: str) -> Optional[str]:
         items = self.connections_table.scan(
             FilterExpression=Attr("recordType").eq("USER") & Attr("userId").eq(user_id),
-            Limit=1,
         ).get("Items")
         return items[0]["displayName"] if items else None
 
