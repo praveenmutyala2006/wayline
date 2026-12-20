@@ -36,40 +36,40 @@ Your real name and contact details stay hidden behind an anonymous `@tag` until 
 
 ---
 
-## Architecture (AWS)
+## How it's built (AWS)
 
 ```text
 Browser
   │
   ▼
-AWS Amplify Hosting (React + TypeScript + Vite)
+AWS Amplify Hosting (React website)
   │
   ▼
-Amazon API Gateway (HTTP API v2)
+Amazon API Gateway (receives API requests, limits traffic)
   │
   ▼
-AWS Lambda (Python 3.13 + FastAPI + Mangum)
-  ├── Deterministic leg-by-leg matching engine
-  ├── PBKDF2-SHA256 auth + HMAC-SHA256 session tokens
-  └── Ownership, block, and mutual-consent checks
+AWS Lambda (Python + FastAPI backend)
+  ├── Compares trip legs and scores matches
+  ├── Handles sign-in, passwords, and sessions
+  └── Hides personal details until both people accept
   │
   ▼
-Amazon DynamoDB (PAY_PER_REQUEST · JourneysTable, ConnectionsTable, TipsTable)
+Amazon DynamoDB (stores trips, users, connections, and tips)
 ```
 
 ---
 
-## Local development
+## Local setup
 
 ```powershell
-# 1. Backend API (FastAPI + SQLite on port 8002)
+# 1. Backend (uses local SQLite when running on your computer)
 cd backend
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -v
 .\.venv\Scripts\python.exe -m uvicorn handlers.local_api:app --host 127.0.0.1 --port 8002
 
-# 2. Frontend (Vite on port 5174)
+# 2. Frontend
 cd frontend
 npm install
 npm run dev
@@ -77,37 +77,36 @@ npm run dev
 
 ---
 
-## Documentation
+## Docs
 
-- [docs/problem-and-research.md](docs/problem-and-research.md) — Problem statement, existing tools compared, early trade-offs, and key design decisions.
-- [docs/architecture.md](docs/architecture.md) — System layout, DynamoDB vs. SQLite storage, and architectural boundaries.
-- [docs/api-contracts.md](docs/api-contracts.md) — Auth, trip, matching, connection, E2EE key exchange, and nearby-hub endpoints.
-- [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — Partial-route matching, mutual-consent privacy lock, client-side E2EE (`ECDH P-256 + AES-GCM`), and AWS safeguards.
-- [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Test results, reliability and security improvements, and roadmap.
-- [docs/submission.md](docs/submission.md) — Project overview and feature summary for Winter Hacks 2026.
+- [docs/problem-and-research.md](docs/problem-and-research.md) — Why we built this, other apps compared, and early decisions.
+- [docs/architecture.md](docs/architecture.md) — How the frontend, backend, and database fit together.
+- [docs/api-contracts.md](docs/api-contracts.md) — All backend API routes.
+- [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — How trip matching, privacy lock, and encrypted chat work.
+- [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Tests run, fixes made, and what's next.
+- [docs/submission.md](docs/submission.md) — Short project summary for Winter Hacks 2026.
 
 ---
 
 ## Testing
 
-- **Backend (`pytest -v`):** 16/16 tests passing — covering auth, 18+ DOB gates, returning Google sign-in, IDOR & block enforcement, mutual-consent privacy lock, E2EE key exchange, `/hubs/nearby` fallback, tip validation & auto-hide, and 2,000-iteration randomized matching + 500-candidate scale benchmarks.
-- **Frontend:** `oxlint` (0 errors, 15 warnings), `tsc -b --noEmit` (exit `0`), and `npm audit` (0 vulnerabilities).
-- **CI:** `.github/workflows/ci.yml` runs backend tests and frontend type check / lint / audit / build on every push and PR to `main`.
+- **Backend:** 16/16 automated tests pass (`pytest -v`), covering sign-in, 18+ age check, privacy rules, encrypted chat key exchange, nearby places fallback, tip checks, 2,000 random match tests, and a 500-trip speed test.
+- **Frontend:** Type check passes, `oxlint` has 0 errors (15 warnings), and `npm audit` shows 0 vulnerabilities.
+- **GitHub Actions:** Runs tests, type check, lint, security check, and build on every push to `main`.
 
 ---
 
 ## Tech stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Three.js, COBE, Vanta.js, Lucide Icons, self-hosted `Manrope` and `JetBrains Mono`, Web Crypto API (ECDH P-256 + AES-GCM).
-- **Backend & Cloud:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS SAM, API Gateway (CORS restricted + throttling), Lambda, DynamoDB, Amplify Hosting, OpenStreetMap Overpass API.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Three.js, COBE, Vanta.js, GSAP, Lenis, Lucide Icons, self-hosted `Manrope` and `JetBrains Mono`, browser Web Crypto API (for encrypted chat).
+- **Backend & AWS:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS Amplify, API Gateway, Lambda, DynamoDB, Google Sign-In, OpenStreetMap Overpass API.
 
 ---
 
-## What's Next
+## What's next
 
-See [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) for the full list. Main priorities after the hackathon:
-- Replace remaining DynamoDB `.scan()` calls with GSIs before scaling up.
-- Move E2EE private keys from `localStorage` to non-extractable `IndexedDB` `CryptoKey` and add CSP headers.
-- Launch corridor-by-corridor (university & commuter routes) to solve cold-start liquidity.
-- Add optional `.edu` / work email and phone OTP verification badges without exposing names before acceptance.
-- Connect live GTFS / rail / flight schedule feeds so service numbers and delays auto-fill.
+- Speed up DynamoDB lookups by adding indexes instead of scanning full tables.
+- Store chat encryption keys in `IndexedDB` instead of `localStorage` and add CSP headers.
+- Focus on busy college and commuter routes first so new users find real matches faster.
+- Add optional college/work email and phone OTP badges without showing real names before acceptance.
+- Pull live train/flight/bus schedules and delays instead of typing them manually.

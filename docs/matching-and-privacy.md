@@ -1,34 +1,34 @@
 # Matching, Privacy & Security
 
-A short breakdown of how Wayline matches trips and protects users without adding friction everywhere.
+How Wayline finds overlapping trips and keeps personal details safe.
 
-## Partial-Route Matching (`matching_engine.py`)
+## How trip matching works
 
-Instead of comparing only the start and end cities, the matcher compares individual **travel legs**:
-- Only compares active trips on the **same travel date**.
-- Never merges different transport modes (a flight isn't paired with a train leg).
-- Checks direction and stop overlap — travelling Kochi → Hyderabad won't match Hyderabad → Kochi.
-- Checks departure/arrival timing against the user's **Time flexibility** slider (`±15` to `±90 min`) and optional **Delay** shift.
-- Produces a score breakdown explaining *why* two trips matched instead of just showing a random percentage.
+Instead of checking only the start and end city, `matching_engine.py` compares each **leg** of a trip:
+- Only compares active trips on the **same date**.
+- Keeps transport types separate (a flight won't match a train).
+- Checks direction — Kochi → Hyderabad won't match Hyderabad → Kochi.
+- Checks departure/arrival times using the **Time flexibility** slider (`±15` to `±90 min`) and any **Delay** you set.
+- Gives a 100-point breakdown explaining *why* two trips matched: route overlap (45), timing (25), transport mode (15), and shared stop (15).
 
-## Mutual-Consent Privacy Lock
+## Keeping people private
 
-- Every user picks or gets an anonymous public **`@tag`** (editable anytime in `/profile`).
-- Search results, trip cards, and pending connection requests only show `@tag` and shared-leg details.
-- Phone number/contact and display name stay hidden until **both** sides accept (`status == "accepted"`).
-- **Disconnect** immediately clears contact sharing and closes chat access.
-- **Block** hides the user from future matches and blocks connection requests.
+- Everyone uses an anonymous **`@tag`** (like `@blue_elephant`). You can pick a suggested tag or edit it anytime in `/profile`.
+- Before both sides accept, nobody can see your real name, email, or phone number.
+- Once **both** accept, contact details and chat unlock.
+- **Disconnect** locks contact details and chat again right away.
+- **Block** hides that person from future matches and stops new requests.
 
-## Client-Side End-to-End Encrypted Chat
+## Encrypted chat
 
-- When you sign in, `frontend/src/lib/e2ee.ts` creates an **ECDH P-256** keypair in the browser (`window.crypto.subtle`).
-- Only the public key JWK is sent to `POST /auth/public-key`. The private key stays in the browser.
-- Once both users accept a connection and have registered browser keys, messages are encrypted client-side with a derived **AES-GCM 256-bit** key (`e2ee:v1:...`). The backend and DynamoDB only store ciphertext and IV.
-- If a peer hasn't opened Wayline in a browser to register a key yet (e.g. a seeded offline demo account), the chat header honestly shows `Encrypted in transit (TLS)` instead of pretending it's E2EE.
+- When you sign in, your browser creates a pair of keys (`ECDH P-256` using the browser's built-in Web Crypto API).
+- The **private key** stays in your browser. Only the **public key** is saved on the server.
+- After both people accept and have browser keys, messages are locked with `AES-GCM` right inside the browser before being sent. The server only stores the encrypted text.
+- If the other person hasn't opened Wayline in a browser yet (like a seeded demo account), the chat clearly shows `Encrypted in transit (TLS)` instead of claiming end-to-end encryption.
 
-## API & AWS Safeguards
+## AWS protections
 
-- API Gateway CORS is restricted to `https://main.d255h2qrh87g0a.amplifyapp.com` and `http://localhost:5173`.
-- API Gateway `$default` stage throttling is enabled (`ThrottlingBurstLimit: 40`, `ThrottlingRateLimit: 20`).
-- Lambda uses least-privilege per-table `DynamoDBCrudPolicy` permissions.
-- All protected endpoints reject unauthenticated requests with `401` and enforce resource ownership (`403`).
+- API Gateway only accepts browser requests from our Amplify site (and `localhost:5173` for local dev).
+- Request rate limiting is turned on (`40` burst / `20` requests per second) to block spam.
+- Lambda only has permission to access the 3 DynamoDB tables it needs.
+- Every private route rejects logged-out requests (`401`) and checks that you actually own the trip or belong to the connection (`403`).

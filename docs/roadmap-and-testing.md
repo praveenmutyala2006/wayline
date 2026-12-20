@@ -1,49 +1,45 @@
-# Testing & Roadmap
+# Testing & What's Next
 
-Summary of verified checks, security and performance hardening, and planned improvements.
+What we tested, what we cleaned up before launch, and what we'd improve next.
 
-## Verified Checks
+## What passed
 
-- **Backend (`pytest -v`):** **16/16 passed** (`backend/tests/`):
-  - Auth & unauthenticated `401` guards
-  - 18+ DOB enforcement on email signup and first-time Google sign-in
-  - Returning Google sign-in without re-asking DOB or `@tag`
-  - Unique `@tag` enforcement and profile updates
-  - IDOR checks on private journeys and connections
-  - Mutual-consent privacy lock, disconnect revocation, and block enforcement
-  - E2EE public key exchange (`403` before accept, `200` after accept) and `/hubs/nearby` fallback
-  - Tip gibberish validation and dislike auto-hide
-  - Multi-leg matching rules (same/different modes, opposite directions, incompatible timings, cancelled trips)
-  - 2,000 randomized matching-invariant checks + 500-candidate scale test
-- **Frontend:**
-  - `npx tsc -b --noEmit` — exit `0`
-  - `npm run lint` (`oxlint`) — `0` errors, `15` warnings (`set-state-in-effect` and 2 `exhaustive-deps`)
-  - `npm audit --audit-level=moderate` — `0` vulnerabilities
-- **Live AWS Checks (`ap-south-1`):**
-  - `GET /journeys`, `/connections`, `/auth/me` (unauth) → `401`
-  - CORS echoes `https://main.d255h2qrh87g0a.amplifyapp.com` and blocks arbitrary origins
-  - `GET /hubs/nearby?hub=delhi&radiusKm=5` (cold) → `200` in `678 ms` (down from `4073 ms` before tuning Overpass timeout)
-  - Live Amplify page title verified: `Wayline - Find People Travelling Your Way`
+- **Backend tests (`pytest -v`):** **16/16 passed**
+  - Sign-in, sign-out, and blocking logged-out requests (`401`)
+  - 18+ age check on email signup and first-time Google sign-in
+  - Returning Google users signing straight in without re-entering DOB or `@tag`
+  - Unique `@tag` checks and editing `@tag` in `/profile`
+  - Blocking users from reading someone else's private trips or connections (`403`)
+  - Hiding contact info until both accept, revoking on disconnect, and blocking users
+  - Encrypted chat key exchange (blocked before accept, allowed after)
+  - Nearby places fallback when OpenStreetMap doesn't respond
+  - Blocking gibberish travel tips and auto-hiding heavily disliked tips
+  - 2,000 random trip-matching checks + a 500-trip speed test
+- **Frontend checks:**
+  - TypeScript check passes (`tsc -b --noEmit`)
+  - `oxlint`: 0 errors, 15 minor warnings
+  - `npm audit`: 0 known security issues
+- **Live AWS checks (`ap-south-1`):**
+  - `/health` confirms DynamoDB is active
+  - Logged-out requests to private routes return `401`
+  - Unknown website origins are blocked by CORS
+  - `/hubs/nearby` responds in ~0.7s even without cache (down from ~4.1s)
 
-## Security & Packaging Hardening
+## Cleaned up before launch
 
-- Restricted API Gateway CORS from `*` to the Amplify origin and `localhost:5173`.
-- Enabled API Gateway stage throttling (`40` burst / `20` req/s).
-- Split `backend/requirements-dev.txt` from runtime `backend/requirements.txt` and excluded local `.db` files and `pytest` from the Lambda package (`24.37 MB` → `23.75 MB`).
-- Lowered Overpass API timeout from `3.5s` to `1.5s` so `/hubs/nearby` falls back quickly when Overpass is slow.
-- Added GitHub Actions CI (`.github/workflows/ci.yml`) running `pytest`, `tsc`, `oxlint`, `npm audit`, and `vite build`.
-- Removed unused `@fontsource/geist-mono` and `@fontsource/newsreader` packages and moved `@types/three` to `devDependencies`.
+- Locked API Gateway CORS to our Amplify site and `localhost:5173` (instead of `*`).
+- Added API Gateway rate limiting (`40` burst / `20` req/s).
+- Split test packages into `requirements-dev.txt` and removed local `.db` files + `pytest` from the Lambda zip (`24.37 MB` → `23.75 MB`).
+- Shortened the OpenStreetMap wait timeout from `3.5s` to `1.5s` so the page loads quickly if the map server is slow.
+- Added GitHub Actions (`.github/workflows/ci.yml`) to run tests, type check, lint, security scan, and build automatically on every push.
+- Removed unused font packages (`@fontsource/geist-mono`, `@fontsource/newsreader`).
 
-## Additional Checks Planned
+## What's next
 
-Static/dynamic tools not yet integrated into CI: `gitleaks`, `semgrep`, `k6`, `OWASP ZAP`, `Playwright` CLI, and `Lighthouse` CLI.
-
-## Known Limitations & What's Next
-
-1. **DynamoDB GSIs:** `dynamo_store.py` currently uses `.scan()` for several lookups (`19` total). Fine for hackathon/beta data, but before scaling we should add GSIs for `userId`, `publicHandle`, `parentConnId`, and `tipId`.
-2. **E2EE key storage:** Private keys live in `localStorage` right now (single-device only; clearing storage loses access to older encrypted messages). Moving to non-extractable `IndexedDB` `CryptoKey` + adding CSP headers via Amplify `customHttp.yml` is next.
-3. **Cold-start liquidity:** Launch corridor by corridor (dense university & commuter routes) rather than trying to cover every route globally on day one.
-4. **Trust badges:** Add optional verified `.edu`/work email badges and phone OTP verification without exposing real names before acceptance.
-5. **Live transit schedules:** Plug in GTFS / rail / flight status APIs so service numbers and delays auto-fill instead of manual entry.
-6. **Frontend bundle splitting:** Split heavy 3D libraries (`three`, `cobe`, `vanta`) into lazy routes to shrink the `1.4 MB` (`401 KB` gzip) main JS chunk.
-7. **Lint cleanup:** Resolve the remaining `oxlint` warnings and 3 silent `.catch(() => {})` handlers.
+1. **Faster DynamoDB lookups:** Several queries currently scan the whole table (`19` places in `dynamo_store.py`). Fine for small data, but we should add proper indexes before growing.
+2. **Safer chat key storage:** Move private chat keys from `localStorage` to `IndexedDB` and add browser CSP headers.
+3. **Getting real matches early:** Launch on busy college and commuter routes first so new users find people travelling at the same time.
+4. **Extra trust badges:** Optional college/work email and phone OTP verification without revealing real names before both accept.
+5. **Live schedules:** Connect real train, flight, and bus feeds so service numbers and delays fill in automatically.
+6. **Smaller initial page load:** Split the heavy 3D globe libraries so only the pages that need them download them.
+7. **Automated extra checks:** Add `gitleaks`, `semgrep`, `k6`, `Playwright` CLI, and `Lighthouse` checks into CI.

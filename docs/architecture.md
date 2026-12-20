@@ -1,47 +1,46 @@
-# System Architecture
+# Architecture
 
-Simple overview of how Wayline is built and the boundaries we tried to keep clear.
+How Wayline is put together, kept simple.
 
-## High-Level Layout
+## Overview
 
 ```text
-User Browser
+Browser
 │
-├── Frontend (React 19 + TypeScript + Vite + Tailwind CSS)
-│   ├── Hosted on AWS Amplify Hosting
-│   ├── Routes: Home (/), My trips (/plan), Travel tips (/hubs),
-│   │           Connections (/connections), Profile (/profile), Auth (/auth)
-│   ├── Visuals: Three.js, COBE 3D globe, GSAP + ScrollTrigger, Lenis, Lucide icons
-│   ├── Client-side E2EE (src/lib/e2ee.ts — Web Crypto ECDH P-256 + AES-GCM)
-│   └── API client (src/services/api.ts)
+├── Frontend (React + TypeScript + Vite)
+│   ├── Hosted on AWS Amplify
+│   ├── Pages: Home (/), My trips (/plan), Travel tips (/hubs),
+│   │          Connections (/connections), Profile (/profile), Sign in (/auth)
+│   ├── Encrypts chat messages in the browser before sending (src/lib/e2ee.ts)
+│   └── Calls the backend API (src/services/api.ts)
 │
-└── Backend API (Python 3.13 + FastAPI + Mangum)
-    ├── Exposed via AWS API Gateway HTTP API (CORS restricted + stage throttling)
-    ├── Runs on AWS Lambda (256 MB, 15s timeout)
+└── Backend (Python + FastAPI)
+    ├── Behind AWS API Gateway (only allows our website, limits request rate)
+    ├── Runs on AWS Lambda (only runs when someone calls the API)
     ├── services/
-    │   ├── matching_engine.py   # Pure leg-overlap & time-window matching logic
-    │   ├── dynamo_store.py      # Production DynamoDB store (ap-south-1)
-    │   ├── sqlite_store.py      # Local dev & pytest SQLite store
-    │   └── seed_data.py         # Sample routes, tips, and demo incoming requests
-    ├── models/schemas.py        # Pydantic request/response validation
-    └── External APIs:
-        ├── Google OAuth tokeninfo & People API (sign-in + optional age check)
-        └── OpenStreetMap Overpass API (nearby places within 1–25 km, 1.5s timeout)
+    │   ├── matching_engine.py   # Compares trip legs and gives a score
+    │   ├── dynamo_store.py      # Saves data in AWS DynamoDB
+    │   ├── sqlite_store.py      # Local SQLite database for dev and tests
+    │   └── seed_data.py         # Sample routes, tips, and demo requests
+    ├── models/schemas.py        # Checks incoming data before saving
+    └── External services:
+        ├── Google Sign-In (and optional birthday check)
+        └── OpenStreetMap Overpass API (finds nearby cafes/places)
 ```
 
-## Storage
+## Where data is stored
 
-In production (`USE_DYNAMODB=true` on Lambda), data lives in three DynamoDB tables in `ap-south-1`:
-- **`JourneysTable`** (PK: `journeyId`, GSI: `TravelDateIndex` on `travelDate`) — trips and their legs.
-- **`ConnectionsTable`** (PK: `connectionId`) — stores users (`USER#<email>`), connection requests, chat messages, blocks, and revoked tokens using a `recordType` attribute.
-- **`TipsTable`** (PK: `locationId`, SK: `tipId`) — traveller tips, distance, helpful/dislike counts, and hidden flags.
+On AWS (`ap-south-1`), Wayline uses 3 DynamoDB tables:
+- **`JourneysTable`** — saved trips and their legs (indexed by travel date).
+- **`ConnectionsTable`** — users, connection requests, chat messages, blocks, and logged-out tokens.
+- **`TipsTable`** — stop tips, distance, helpful votes, and hidden flags.
 
-For local development and automated tests, `SQLiteStore` mirrors the same interface using a local SQLite database so tests run fast and don't touch AWS.
+When running locally or in tests, it uses a single local **SQLite** file with the same operations so tests stay fast and never touch AWS.
 
-## Boundaries That Matter
+## Rules we kept clean
 
-1. **Matching logic is separate from web & DB code:** `matching_engine.py` works purely on Pydantic models, so it can be unit-tested and fuzzed (2,000+ randomized cases) without starting FastAPI or DynamoDB.
-2. **Backend enforces all privacy rules:** The frontend never gets another user's `displayName` or `safeContact` while a connection is `pending`, `queued`, `declined`, `withdrawn`, or `disconnected`. Those fields are only attached server-side when `status == "accepted"`.
-3. **Private keys never leave the browser:** In E2EE chat, only the ECDH public key JWK is uploaded to `/auth/public-key`. The server only stores the `e2ee:v1:...` ciphertext envelope.
-4. **External place data is clearly labelled:** OpenStreetMap / curated hub guide results are separated from tips posted by Wayline users.
-5. **Local dev artifacts stay out of production:** `backend/requirements.txt` contains runtime packages only; `pytest` and `httpx` live in `backend/requirements-dev.txt`, and local `.db` files are excluded from the Lambda zip.
+1. **Matching logic lives on its own:** `matching_engine.py` doesn't depend on the database or web framework, so it's easy to test with thousands of random trips.
+2. **Privacy is checked on the backend:** Names and phone numbers aren't sent to the browser unless both people have accepted the connection.
+3. **Private chat keys stay in the browser:** Only public keys go to the backend. The database only stores scrambled message text.
+4. **External places are labelled separately:** OpenStreetMap results aren't mixed up with tips written by Wayline users.
+5. **Dev tools stay out of AWS:** Test libraries live in `requirements-dev.txt` and aren't shipped inside the Lambda package.
