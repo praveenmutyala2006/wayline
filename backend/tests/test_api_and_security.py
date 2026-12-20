@@ -14,14 +14,14 @@ def _client(tmp_path: Path) -> TestClient:
     return TestClient(api_mod.app)
 
 
-def _signup(client: TestClient, email: str, name: str, contact: str, adult: bool = True):
+def _signup(client: TestClient, email: str, name: str, contact: str = "+919876543210", adult: bool = True):
     return client.post(
         "/auth/signup",
         json={
             "email": email,
             "password": "secure-password-123",
             "displayName": name,
-            "travellerTag": "Student",
+            "travellerTag": "Traveller",
             "safeContact": contact,
             "confirmAdult": adult,
         },
@@ -37,10 +37,13 @@ def test_unauthenticated_requests_rejected(tmp_path: Path):
 
 def test_age_gate_enforced_on_signup_and_journey(tmp_path: Path):
     client = _client(tmp_path)
-    minor = _signup(client, "minor@test.edu", "Minor", "@minor", adult=False)
+    minor = _signup(client, "minor@test.edu", "Minor", "+919876543211", adult=False)
     assert minor.status_code == 400
 
-    adult = _signup(client, "adult@test.edu", "Adult", "@adult", adult=True)
+    bad_phone = _signup(client, "badphone@test.edu", "BadPhone", "not-a-phone", adult=True)
+    assert bad_phone.status_code == 422
+
+    adult = _signup(client, "adult@test.edu", "Adult", "+919876543212", adult=True)
     assert adult.status_code == 201
     token = adult.json()["token"]
 
@@ -74,8 +77,8 @@ def test_sqlite_persistence_and_idor_guards(tmp_path: Path):
     api_mod._sqlite_store = SQLiteStore(db_file)
     client = TestClient(api_mod.app)
 
-    alice = _signup(client, "alice@test.edu", "Alice", "@alice_tg").json()
-    attacker = _signup(client, "attacker@test.edu", "Attacker", "@attacker_tg").json()
+    alice = _signup(client, "alice@test.edu", "Alice", "+919876543213").json()
+    attacker = _signup(client, "attacker@test.edu", "Attacker", "+919876543214").json()
 
     created = client.post(
         "/journeys",
@@ -331,7 +334,7 @@ def test_unique_handle_blind_profile_and_step3_filters(tmp_path: Path):
             "password": "StrongPassword123!",
             "displayName": "Kid",
             "publicHandle": "@kid_test",
-            "safeContact": "@kid",
+            "safeContact": "+919876543217",
             "confirmAdult": True,
             "age": 16,
         },
@@ -346,7 +349,7 @@ def test_unique_handle_blind_profile_and_step3_filters(tmp_path: Path):
             "password": "StrongPassword123!",
             "displayName": "User One",
             "publicHandle": "@unique_one",
-            "safeContact": "@u1",
+            "safeContact": "+919876543215",
             "confirmAdult": True,
             "age": 21,
             "gender": "Non-binary",
@@ -364,7 +367,7 @@ def test_unique_handle_blind_profile_and_step3_filters(tmp_path: Path):
             "password": "StrongPassword123!",
             "displayName": "User Two",
             "publicHandle": "unique_one",
-            "safeContact": "@u2",
+            "safeContact": "+919876543216",
             "confirmAdult": True,
             "age": 22,
         },

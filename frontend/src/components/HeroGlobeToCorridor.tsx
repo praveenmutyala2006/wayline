@@ -117,12 +117,12 @@ const MORE_ROUTES: RoutePoint[] = [
 ];
 
 export function HeroGlobeToCorridor() {
-  const { legs, activeJourney } = useWayline();
+  const { activeJourney } = useWayline();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const userRoutePoint: RoutePoint | null = useMemo(() => {
-    const sourceLegs = activeJourney?.legs?.length ? activeJourney.legs : legs;
-    if (!sourceLegs || sourceLegs.length === 0) return null;
+    if (!activeJourney?.legs?.length) return null;
+    const sourceLegs = activeJourney.legs;
     const origin = sourceLegs[0].from;
     const dest = sourceLegs[sourceLegs.length - 1].to;
     const midHub = sourceLegs.length > 1 ? sourceLegs[0].to : dest;
@@ -139,7 +139,7 @@ export function HeroGlobeToCorridor() {
       tripB: `Matched route · ${origin} → ${midHub}`,
       hub: `${midHub} hub`,
     };
-  }, [activeJourney, legs]);
+  }, [activeJourney]);
 
   const [view, setView] = useState<'globe' | 'corridor'>('globe');
   const [autoZoom, setAutoZoom] = useState(true);

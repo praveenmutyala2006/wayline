@@ -149,6 +149,11 @@ class SQLiteStore:
                     vote TEXT NOT NULL,
                     PRIMARY KEY (userId, tipId)
                 );
+
+                CREATE TABLE IF NOT EXISTS revoked_tokens (
+                    tokenHash TEXT PRIMARY KEY,
+                    revokedAt TEXT NOT NULL
+                );
                 """
             )
             for stmt in (
@@ -411,8 +416,20 @@ class SQLiteStore:
             )
             return AuthResponse(token=token, user=user_pub)
 
-    def get_user_by_token(self, token: str) -> Optional[UserPublic]:
+    def revoke_session(self, token: str) -> None:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         with self._connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.execute(
+                "INSERT OR REPLACE INTO revoked_tokens (tokenHash, revokedAt) VALUES (?, ?)",
+                (token_hash, datetime.now(timezone.utc).isoformat()),
+            )
+
+    def get_user_by_token(self, token: str) -> Optional[UserPublic]:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self._connect() as conn:
+            if conn.execute("SELECT 1 FROM revoked_tokens WHERE tokenHash = ?", (token_hash,)).fetchone():
+                return None
             row = conn.execute(
                 """
                 SELECT u.* FROM sessions s

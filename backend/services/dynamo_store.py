@@ -131,7 +131,22 @@ class DynamoDBStore:
         )
         return AuthResponse(token=self._auth_helper._issue_token(user_pub), user=user_pub)
 
+    def revoke_session(self, token: str) -> None:
+        import hashlib
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        self.connections_table.put_item(
+            Item={
+                "connectionId": f"REVOKED#{token_hash}",
+                "recordType": "REVOKED",
+                "revokedAt": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+
     def get_user_by_token(self, token: str) -> Optional[UserPublic]:
+        import hashlib
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        if self.connections_table.get_item(Key={"connectionId": f"REVOKED#{token_hash}"}).get("Item"):
+            return None
         return self._auth_helper._verify_stateless_token(token)
 
     def get_safe_contact(self, user_id: str) -> Optional[str]:

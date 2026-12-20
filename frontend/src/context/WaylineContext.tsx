@@ -11,6 +11,18 @@ import type {
 export const DEFAULT_LEGS: JourneyLeg[] = [
   {
     legId: 'leg_1',
+    mode: 'train',
+    from: '',
+    to: '',
+    serviceId: '',
+    departureTime: '08:00',
+    arrivalTime: '10:00',
+  },
+];
+
+export const SAMPLE_LEGS: JourneyLeg[] = [
+  {
+    legId: 'leg_1',
     mode: 'flight',
     from: 'Hyderabad',
     to: 'Kochi',
@@ -203,6 +215,9 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logout = () => {
+    if (getAuthToken()) {
+      waylineApi.logout().catch(() => {});
+    }
     setAuthToken(null);
     setUser(null);
     setSavedJourneys([]);

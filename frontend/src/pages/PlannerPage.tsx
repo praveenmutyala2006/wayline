@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2, Search, Clock, Share2, Users, Wallet, ArrowLeft } from 'lucide-react';
-import { useWayline, DEFAULT_LEGS } from '../context/WaylineContext';
+import { SAMPLE_LEGS, useWayline } from '../context/WaylineContext';
 import type { JourneyLeg, MatchResult, SafetyShare, TransportMode } from '../types/wayline';
 import { waylineApi } from '../services/api';
 import {
@@ -13,16 +13,16 @@ import {
 const MODES: TransportMode[] = ['flight', 'train', 'bus', 'auto', 'cab'];
 
 const ROUTE_PRESETS: { label: string; legs: JourneyLeg[] }[] = [
-  { label: 'Hyderabad → Kollam', legs: DEFAULT_LEGS },
+  { label: 'Sample: Hyderabad → Kollam', legs: SAMPLE_LEGS },
   {
-    label: 'Mumbai → Pune',
+    label: 'Sample: Mumbai → Pune',
     legs: [
       { legId: 'leg_1', mode: 'train', from: 'Mumbai', to: 'Lonavala', serviceId: '12123-DEC', departureTime: '07:10', arrivalTime: '09:15' },
       { legId: 'leg_2', mode: 'bus', from: 'Lonavala', to: 'Pune', serviceId: 'MSRTC-EV', departureTime: '09:40', arrivalTime: '11:05' },
     ],
   },
   {
-    label: 'Delhi → Jaipur',
+    label: 'Sample: Delhi → Jaipur',
     legs: [
       { legId: 'leg_1', mode: 'train', from: 'Delhi', to: 'Jaipur', serviceId: '12015-AJM', departureTime: '06:05', arrivalTime: '10:35' },
     ],
@@ -106,6 +106,10 @@ export function PlannerPage() {
     }
     if (!isAdultConfirmed) {
       setFormError('Confirm you are 18 or older to continue.');
+      return;
+    }
+    if (legs.some((l) => !l.from.trim() || !l.to.trim())) {
+      setFormError('Enter both a starting stop and destination for each leg (or pick a sample route above).');
       return;
     }
 
@@ -466,7 +470,13 @@ export function PlannerPage() {
             <div className="grid gap-5 md:grid-cols-2">
               <div className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5">
                 <h2 className="text-sm font-semibold text-[var(--color-fg)] mb-4">Your route preview</h2>
-                <JourneyTimeline legs={legs} />
+                {legs.some((l) => l.from.trim() && l.to.trim()) ? (
+                  <JourneyTimeline legs={legs} />
+                ) : (
+                  <p className="text-xs text-[var(--color-muted)]">
+                    Enter your starting stop and destination on the left, or click a sample route above to preview.
+                  </p>
+                )}
               </div>
 
               <div className="depth relative rounded-[16px] bg-[var(--color-surface)] p-5 space-y-3">

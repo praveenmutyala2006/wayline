@@ -15,9 +15,21 @@ declare global {
           initialize: (opts: { client_id: string; callback: (res: { credential: string }) => void }) => void;
           renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
         };
+        oauth2?: {
+          initTokenClient: (opts: {
+            client_id: string;
+            scope: string;
+            callback: (res: { access_token?: string; error?: string }) => void;
+          }) => { requestAccessToken: () => void };
+        };
       };
     };
   }
+}
+
+function isValidPhone(raw: string): boolean {
+  const digits = raw.trim().replace(/[\s\-()]/g, '');
+  return /^\+?[1-9]\d{9,14}$/.test(digits);
 }
 
 function computeAgeFromDob(dob: string): number | null {
@@ -59,6 +71,48 @@ export function AuthPage() {
   const [gDob, setGDob] = useState('');
   const [gConfirmAdult, setGConfirmAdult] = useState(false);
   const [gError, setGError] = useState('');
+  const [gAgeVerified, setGAgeVerified] = useState(false);
+
+  const verifyAgeWithGoogle = (target: 'signup' | 'googleModal') => {
+    if (!GOOGLE_CLIENT_ID || !window.google?.accounts?.oauth2) {
+      const msg = 'Google age verification requires Google OAuth to load. Enter your date of birth below.';
+      if (target === 'signup') setError(msg);
+      else setGError(msg);
+      return;
+    }
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: 'https://www.googleapis.com/auth/user.birthday.read',
+      callback: async (resp) => {
+        if (resp.error || !resp.access_token) {
+          const msg = 'Google birthday permission was declined. Enter your date of birth manually.';
+          if (target === 'signup') setError(msg);
+          else setGError(msg);
+          return;
+        }
+        try {
+          const verified = await waylineApi.googleVerifyAge(resp.access_token);
+          if (verified.isAdult) {
+            if (target === 'signup') {
+              setDob(verified.dob);
+              setConfirmAdult(true);
+              setError('');
+            } else {
+              setGDob(verified.dob);
+              setGConfirmAdult(true);
+              setGError('');
+            }
+            setGAgeVerified(true);
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Could not verify age from Google.';
+          if (target === 'signup') setError(msg);
+          else setGError(msg);
+        }
+      },
+    });
+    client.requestAccessToken();
+  };
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || !googleBtnRef.current) return;
@@ -119,6 +173,11 @@ export function AuthPage() {
       if (mode === 'login') {
         await loginWithCredentials(email, password);
       } else {
+        if (!isValidPhone(safeContact)) {
+          setError('Enter a valid phone number (10 digits or +country code, e.g. +91 98765 43210).');
+          setLoading(false);
+          return;
+        }
         const computedAge = computeAgeFromDob(dob);
         if (computedAge === null || computedAge < 18 || !confirmAdult) {
           setError('Enter your date of birth and confirm you are 18 or older.');
@@ -131,7 +190,7 @@ export function AuthPage() {
           email,
           password,
           travellerTag,
-          safeContact: safeContact || email,
+          safeContact: safeContact.trim(),
           confirmAdult,
           age: computedAge,
           dob,
@@ -331,7 +390,7 @@ export function AuthPage() {
             <input
               type="password"
               required
-              minLength={8}
+              minLength={mode === 'signup' ? 8 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
@@ -371,27 +430,42 @@ export function AuthPage() {
                 </div>
                 <div>
                   <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                    Contact handle (hidden)
+                    Phone number (hidden)
                   </label>
                   <input
+                    type="tel"
                     required
                     value={safeContact}
                     onChange={(e) => setSafeContact(e.target.value)}
-                    placeholder="@telegram or phone"
-                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm"
+                    placeholder="+91 98765 43210"
+                    className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
-                <input
-                  type="checkbox"
-                  checked={confirmAdult}
-                  onChange={(e) => setConfirmAdult(e.target.checked)}
-                  className="accent-[var(--color-accent)]"
-                />
-                I confirm my date of birth is accurate and I am 18 or older.
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={confirmAdult}
+                    onChange={(e) => setConfirmAdult(e.target.checked)}
+                    className="accent-[var(--color-accent)]"
+                  />
+                  I confirm my date of birth is accurate and I am 18 or older.
+                  {gAgeVerified && (
+                    <span className="font-mono text-[10px] text-[var(--color-success)]">(Google verified)</span>
+                  )}
+                </label>
+                {GOOGLE_CLIENT_ID && (
+                  <button
+                    type="button"
+                    onClick={() => verifyAgeWithGoogle('signup')}
+                    className="font-mono text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                  >
+                    Verify 18+ via Google
+                  </button>
+                )}
+              </div>
             </>
           )}
 
@@ -459,10 +533,21 @@ export function AuthPage() {
                 {gError}
               </p>
             )}
-            <div>
-              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)]">
                 Date of birth
               </label>
+              {GOOGLE_CLIENT_ID && (
+                <button
+                  type="button"
+                  onClick={() => verifyAgeWithGoogle('googleModal')}
+                  className="font-mono text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                >
+                  Check Google birthday
+                </button>
+              )}
+            </div>
+            <div>
               <input
                 type="date"
                 required

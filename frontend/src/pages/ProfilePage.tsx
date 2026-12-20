@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Ban, CheckCircle2, LogOut, ShieldCheck, User } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
 
 export function ProfilePage() {
+  const navigate = useNavigate();
   const { user, updateProfile, blockedUserIds, unblockUser, logout, savedJourneys, connections } = useWayline();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [travellerTag, setTravellerTag] = useState(user?.travellerTag || '');
@@ -168,7 +169,10 @@ export function ProfilePage() {
 
           <button
             type="button"
-            onClick={logout}
+            onClick={() => {
+              logout();
+              navigate('/auth');
+            }}
             className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-4 py-2.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-[var(--color-danger)]/15"
           >
             <LogOut className="size-3.5" /> Sign out of Wayline

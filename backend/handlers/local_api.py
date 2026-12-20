@@ -8,7 +8,7 @@ import re
 from typing import Optional
 from urllib.error import URLError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,6 +17,7 @@ from models.schemas import (
     ChatMessageCreate,
     ConnectionCreate,
     ConnectionUpdate,
+    GoogleAgeVerifyRequest,
     GoogleAuthRequest,
     JourneyCreate,
     ProfileUpdate,
@@ -201,12 +202,51 @@ def google_auth(payload: GoogleAuthRequest):
     raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
 
 
+@app.post("/auth/google-verify-age")
+def google_verify_age(payload: GoogleAgeVerifyRequest):
+    req = Request(
+        "https://people.googleapis.com/v1/people/me?personFields=birthdays",
+        headers={"Authorization": f"Bearer {payload.accessToken}"},
+    )
+    try:
+        with urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (URLError, ValueError) as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Could not read birthday from Google People API.",
+        ) from exc
+
+    for bday in data.get("birthdays", []):
+        d = bday.get("date") or {}
+        y, m, day = d.get("year"), d.get("month"), d.get("day")
+        if y and m and day:
+            dob_str = f"{int(y):04d}-{int(m):02d}-{int(day):02d}"
+            age = _validate_dob_18_plus(dob_str)
+            return {"dob": dob_str, "age": age, "isAdult": age >= 18}
+
+    raise HTTPException(
+        status_code=422,
+        detail="Full birth year is not shared on this Google account. Please enter your date of birth manually.",
+    )
+
+
 @app.post("/auth/login")
 def login(payload: UserLogin):
     auth = get_store().login_user(payload)
     if not auth:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     return auth.model_dump()
+
+
+@app.post("/auth/logout")
+def logout_endpoint(authorization: Optional[str] = Header(default=None)):
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        db = get_store()
+        if hasattr(db, "revoke_session"):
+            db.revoke_session(token)
+    return {"status": "signed_out"}
 
 
 @app.get("/auth/me")

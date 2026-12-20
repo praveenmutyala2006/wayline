@@ -194,6 +194,14 @@ class UserSignup(BaseModel):
     dob: Optional[str] = None
     gender: Optional[str] = Field(default=None, max_length=40)
 
+    @field_validator("safeContact")
+    @classmethod
+    def _validate_phone(cls, v: str) -> str:
+        digits = re.sub(r"[\s\-()]", "", v.strip())
+        if not re.match(r"^\+?[1-9]\d{9,14}$", digits):
+            raise ValueError("Enter a valid phone number (10 digits or +country code, e.g. +91 98765 43210).")
+        return digits
+
     @field_validator("publicHandle")
     @classmethod
     def _validate_handle(cls, v: Optional[str]) -> Optional[str]:
@@ -211,10 +219,24 @@ class GoogleAuthRequest(BaseModel):
     confirmAdult: bool = False
 
 
+class GoogleAgeVerifyRequest(BaseModel):
+    accessToken: str
+
+
 class ProfileUpdate(BaseModel):
     displayName: Optional[str] = None
     travellerTag: Optional[str] = None
     safeContact: Optional[str] = None
+
+    @field_validator("safeContact")
+    @classmethod
+    def _validate_profile_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        digits = re.sub(r"[\s\-()]", "", v.strip())
+        if not re.match(r"^\+?[1-9]\d{9,14}$", digits):
+            raise ValueError("Enter a valid phone number (10 digits or +country code, e.g. +91 98765 43210).")
+        return digits
 
 
 class UserLogin(BaseModel):

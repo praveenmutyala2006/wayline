@@ -238,6 +238,7 @@ function AppShell({
                 onClick={() => {
                   logout();
                   setConfirmSignOut(false);
+                  navigate('/auth');
                 }}
                 className="rounded-[10px] bg-[var(--color-danger)] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
               >

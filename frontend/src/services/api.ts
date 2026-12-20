@@ -106,6 +106,13 @@ export const waylineApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  googleVerifyAge: (accessToken: string) =>
+    request<{ dob: string; age: number; isAdult: boolean }>('/auth/google-verify-age', {
+      method: 'POST',
+      body: JSON.stringify({ accessToken }),
+    }),
+  logout: () =>
+    request<{ status: string }>('/auth/logout', { method: 'POST' }),
   login: (payload: { email: string; password: string }) =>
     request<AuthResponse>('/auth/login', {
       method: 'POST',
