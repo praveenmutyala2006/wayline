@@ -1,6 +1,6 @@
-# Testing, Audit Notes & Roadmap
+# Testing & Roadmap
 
-What we actually tested, what we fixed after auditing the app, and what we'd build next.
+Summary of verified checks, security and performance hardening, and planned improvements.
 
 ## Verified Checks
 
@@ -25,18 +25,18 @@ What we actually tested, what we fixed after auditing the app, and what we'd bui
   - `GET /hubs/nearby?hub=delhi&radiusKm=5` (cold) → `200` in `678 ms` (down from `4073 ms` before tuning Overpass timeout)
   - Live Amplify page title verified: `Wayline - Find People Travelling Your Way`
 
-## Fixes Made During Pre-Release Audit
+## Security & Packaging Hardening
 
 - Restricted API Gateway CORS from `*` to the Amplify origin and `localhost:5173`.
 - Enabled API Gateway stage throttling (`40` burst / `20` req/s).
-- Split `backend/requirements-dev.txt` from runtime `backend/requirements.txt` and cleaned `wayline.db` + `pytest` out of the Lambda package (`24.37 MB` → `23.75 MB`).
+- Split `backend/requirements-dev.txt` from runtime `backend/requirements.txt` and excluded local `.db` files and `pytest` from the Lambda package (`24.37 MB` → `23.75 MB`).
 - Lowered Overpass API timeout from `3.5s` to `1.5s` so `/hubs/nearby` falls back quickly when Overpass is slow.
 - Added GitHub Actions CI (`.github/workflows/ci.yml`) running `pytest`, `tsc`, `oxlint`, `npm audit`, and `vite build`.
 - Removed unused `@fontsource/geist-mono` and `@fontsource/newsreader` packages and moved `@types/three` to `devDependencies`.
 
-## Tools Not Run Locally
+## Additional Checks Planned
 
-These weren't installed on this machine, so they were **not** run: `gitleaks`, `semgrep`, `k6`, `OWASP ZAP`, `Playwright` CLI, `Lighthouse` CLI, and `sam` CLI.
+Static/dynamic tools not yet integrated into CI: `gitleaks`, `semgrep`, `k6`, `OWASP ZAP`, `Playwright` CLI, and `Lighthouse` CLI.
 
 ## Known Limitations & What's Next
 

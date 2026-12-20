@@ -77,14 +77,12 @@ npm run dev
 
 ## Documentation
 
-Written in a straightforward, decision-first style so anyone reviewing the repo can follow what we built, what we ruled out, and what's next:
-
-- [docs/problem-and-research.md](docs/problem-and-research.md) — Where the idea came from, existing tools compared, loopholes spotted early (privacy, why we skipped karma/ratings, cold start, fake tips), and what we decided.
-- [docs/architecture.md](docs/architecture.md) — System layout, DynamoDB vs. SQLite storage, and boundaries that matter.
-- [docs/api-contracts.md](docs/api-contracts.md) — All auth, trip, matching, connection, E2EE key exchange, and nearby-hub endpoints.
-- [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — Partial-route matching, mutual-consent identity lock, client-side E2EE (`ECDH P-256 + AES-GCM`), and AWS safeguards.
-- [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Verified checks, pre-release audit fixes, tools not run locally, and known limitations / next steps.
-- [docs/submission.md](docs/submission.md) — Copy-paste ready hackathon submission writeup and 2-minute demo walkthrough.
+- [docs/problem-and-research.md](docs/problem-and-research.md) — Problem statement, existing tools compared, early trade-offs, and key design decisions.
+- [docs/architecture.md](docs/architecture.md) — System layout, DynamoDB vs. SQLite storage, and architectural boundaries.
+- [docs/api-contracts.md](docs/api-contracts.md) — Auth, trip, matching, connection, E2EE key exchange, and nearby-hub endpoints.
+- [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — Partial-route matching, mutual-consent privacy lock, client-side E2EE (`ECDH P-256 + AES-GCM`), and AWS safeguards.
+- [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Test results, reliability and security improvements, and roadmap.
+- [docs/submission.md](docs/submission.md) — Project overview and feature summary for Winter Hacks 2026.
 
 ---
 

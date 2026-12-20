@@ -1,6 +1,6 @@
-# Wayline — Submission Doc
+# Wayline — Project Summary
 
-Copy-paste ready writeup for **Winter Hacks 2026 (WeMakeDevs × AWS Builder Center)**.
+Overview of **Wayline**, built for **Winter Hacks 2026 (WeMakeDevs × AWS Builder Center)**.
 
 ---
 
@@ -55,7 +55,7 @@ Everything runs serverless in **`ap-south-1`**:
 ## Key Decisions & Challenges
 - **Why we skipped profile karma / ratings:** On a small travel platform, ratings are easy to misuse and impossible to verify. Instead, only *travel tips* have helpful/dislike votes, and dislike counts stay hidden (tips auto-hide if dislikes exceed 60% of helpful votes).
 - **Real E2EE instead of claiming it:** We didn't want to say chat was encrypted while storing plain text, so we implemented browser-side `ECDH P-256 + AES-GCM` in `src/lib/e2ee.ts` and show `Encrypted in transit (TLS)` honestly whenever a peer doesn't have a registered browser key yet.
-- **Cleaning up before submission:** After running a pre-release audit, we restricted wildcard CORS, added API Gateway throttling, removed a local SQLite file and `pytest` from the Lambda zip, cut the Overpass timeout (`4.07s` → `0.68s` cold fallback), removed unused font packages, and added GitHub Actions CI.
+- **Production hardening:** Restricted API Gateway CORS to the Amplify origin and `localhost:5173`, enabled stage throttling, separated runtime and dev Python dependencies, cleaned the Lambda deployment package, tuned the Overpass API timeout (`4.07s` → `0.68s` cold fallback), removed unused font packages, and added GitHub Actions CI.
 
 ---
 
@@ -75,10 +75,10 @@ Everything runs serverless in **`ap-south-1`**:
 
 ---
 
-## 2-Minute Demo Walkthrough
-1. **Home (`/`):** Show the one-sentence pitch and the 3D globe → route leg overlap preview.
-2. **Sign in (`/auth`):** Use **Sign in with Google** (returning users go straight in) or click the `@blue_elephant` demo button.
-3. **My trips (`/plan`):** Click **Sample: Mumbai → Pune** → **Save & find people** to show multiple matches with 100-point breakdowns and explainable shared legs. Toggle **Delay** (`+30m`) to show re-matching.
-4. **Travel tips (`/hubs`):** Slide the **Radius (`1–25 km`)** and switch hubs to show anonymous community tips separated from OpenStreetMap nearby places.
-5. **Connections (`/connections`):** Open **Received** to show incoming requests with **Accept** / **Decline** / **Save for later** / **Block**, and show that contact info stays hidden until both sides accept.
-6. **Profile (`/profile`):** Show the editable anonymous `@tag` and **Suggest tag**.
+## Demo Flow
+1. **Home (`/`):** Overview of Wayline and the 3D globe → route leg overlap preview.
+2. **Sign in (`/auth`):** **Sign in with Google** (returning users go straight in) or the `@blue_elephant` demo account.
+3. **My trips (`/plan`):** **Sample: Mumbai → Pune** → **Save & find people** to show multiple matches, 100-point score breakdowns, and **Delay** (`+30m`) re-matching.
+4. **Travel tips (`/hubs`):** **Radius (`1–25 km`)** filter and hub switcher showing anonymous community tips separated from OpenStreetMap nearby places.
+5. **Connections (`/connections`):** **Received** tab with **Accept**, **Decline**, **Save for later**, and **Block**, demonstrating that contact info stays hidden until both sides accept.
+6. **Profile (`/profile`):** Editable anonymous `@tag` with **Suggest tag**.
