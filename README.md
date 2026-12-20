@@ -10,27 +10,29 @@ Wayline helps travellers find others who share part of a multi-leg trip — even
 
 ---
 
-## What it does
+## The problem
 
-Most travel platforms only match identical start and end cities. In practice, people often share the same flight, train, or highway stretch while heading to different final stops.
+Most travel apps only match people who have the **exact same start and end cities**. In real life, you often share the same flight, train, or bus leg with someone going to a completely different final stop.
 
-For example, one person travelling **Hyderabad → Kochi → Kayamkulam → Kollam** and another travelling **Hyderabad → Kochi → Kayamkulam → Oachira** share both the flight and the train leg, plus a transfer window in Kochi.
+Otherwise, you end up posting in WhatsApp, Telegram, or Reddit groups — where phone numbers are visible to everyone and station tips get buried.
 
-### Core features
+## The solution
 
-- **My trips (`/plan`):** Add individual travel legs (`Flight`, `Train`, `Bus`, `Auto`, `Cab`), adjust **Time flexibility** (`±15m` to `±90m`), **Max shared fare**, **Group size**, and simulate `+15m` / `+30m` delays to see who still overlaps.
-- **Explainable matching (100-point score):** Every match shows why it fits:
-  - **Route overlap (45 pts):** Shared directed legs along the same corridor.
-  - **Time match (25 pts):** Compatible departure windows.
-  - **Transport mode (15 pts):** Flights, trains, and road legs are scored separately and never merged.
-  - **Transfer point (15 pts):** Shared transfer stops and layover windows.
-- **Travel tips (`/hubs`):** Filter local food, charging, waiting, and transit tips by stop, category, and available layover minutes, clearly separated from official external transit links. Gibberish submissions are blocked, and tips flagged by the community (>60% of helpful votes) are automatically hidden.
-- **Connections & privacy (`/connections`, `/profile`):**
-  - Public results show only playful pseudonyms (`@blue_elephant`, `@pink_panther`) — never real names or contact details.
-  - Receivers can **Accept**, **Save for later**, **Decline**, or **Block** incoming requests; senders can **Withdraw** outgoing requests.
-  - Full names, contact handles, and in-app chat unlock only after both people accept.
-  - **Share trip status (`/safety/:shareId`):** Generate a 24-hour, view-only route link for friends or family.
-  - **18+ only:** Verified by Date of Birth on signup and Google sign-in.
+Wayline breaks trips into **individual legs** and matches people who share **part of the route** around the same time.
+
+For example, someone going **Hyderabad → Kochi → Kollam** and someone going **Hyderabad → Kochi → Oachira** both share the Hyderabad → Kochi leg and the Kochi transfer window, so Wayline matches them there.
+
+Your real name and contact details stay hidden behind an anonymous `@tag` until **both** people accept.
+
+## Features
+
+- **Add your trip (`/plan`):** Enter flight, train, bus, auto, or cab legs and see who shares part of your route. Adjust time flexibility, fare limit, group size, or add a delay (`+15m` / `+30m`) to re-check matches.
+- **Clear match scores:** Every match shows a simple 100-point breakdown (route overlap, timing, transport mode, and shared stop) so you know *why* it matched.
+- **Privacy by default (`/connections`, `/profile`):** Everyone uses an editable `@tag` (like `@blue_elephant`). Contact details unlock only after both people accept. You can accept, save for later, decline, withdraw, disconnect, or block anytime.
+- **Encrypted chat:** Once both people accept, chat uses browser-side `ECDH P-256 + AES-GCM` encryption so the server only stores ciphertext.
+- **Travel tips & nearby places (`/hubs`):** Find food, waiting, charging, and transit tips filtered by stop, time needed, and a **1–25 km radius** — alongside nearby places from OpenStreetMap.
+- **Trip status link (`/safety/:shareId`):** Share a 24-hour view-only route link with friends or family.
+- **18+ only:** Date-of-birth check once at signup (email or first-time Google sign-in).
 
 ---
 
