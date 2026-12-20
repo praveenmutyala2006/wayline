@@ -22,12 +22,13 @@ declare global {
 
 function computeAgeFromDob(dob: string): number | null {
   if (!dob) return null;
-  const born = new Date(dob);
-  if (Number.isNaN(born.getTime())) return null;
+  const parts = dob.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [y, m, d] = parts;
   const today = new Date();
-  let age = today.getFullYear() - born.getFullYear();
-  const mDiff = today.getMonth() - born.getMonth();
-  if (mDiff < 0 || (mDiff === 0 && today.getDate() < born.getDate())) {
+  let age = today.getFullYear() - y;
+  const mDiff = (today.getMonth() + 1) - m;
+  if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) {
     age -= 1;
   }
   return age;
@@ -83,7 +84,9 @@ export function AuthPage() {
       renderGoogle();
       return;
     }
+    if (document.getElementById('google-gsi-client')) return;
     const script = document.createElement('script');
+    script.id = 'google-gsi-client';
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;

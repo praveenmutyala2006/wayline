@@ -180,20 +180,23 @@ def google_auth(payload: GoogleAuthRequest):
     expected_aud = os.getenv("GOOGLE_CLIENT_ID")
     if expected_aud and info.get("aud") != expected_aud:
         raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer.")
     if info.get("email_verified") not in ("true", True) or not info.get("email"):
         raise HTTPException(status_code=401, detail="Verified Google email required.")
 
     adj = random.choice(_HANDLE_ADJECTIVES)
     noun = random.choice(_HANDLE_NOUNS)
     num = random.randint(10, 99)
+    handle = f"@{adj}_{noun}{num}"
     db = get_store()
     if hasattr(db, "google_auth_user"):
         return db.google_auth_user(
             email=info["email"],
             display_name=info.get("name") or info["email"].split("@")[0],
             age=age,
-            public_handle=f"@{adj}_{noun}{num}",
-            safe_contact=info["email"],
+            public_handle=handle,
+            safe_contact=f"Wayline handle: {handle} (update contact in Profile)",
         ).model_dump()
     raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
 
@@ -357,6 +360,14 @@ def create_connection(
     if payload.receiverId == user.userId:
         raise HTTPException(status_code=400, detail="Cannot connect with yourself.")
     db = get_store()
+    src_journey = db.get_journey(payload.journeyId)
+    if not src_journey or src_journey.userId != user.userId:
+        raise HTTPException(status_code=403, detail="Not authorized to use this trip.")
+    dst_journey = db.get_journey(payload.targetJourneyId)
+    if not dst_journey or dst_journey.userId != payload.receiverId:
+        raise HTTPException(status_code=404, detail="Target trip not found.")
+    if payload.receiverId in db.list_blocked_user_ids(user.userId) or user.userId in db.list_blocked_user_ids(payload.receiverId):
+        raise HTTPException(status_code=403, detail="Cannot connect with a blocked user.")
     rec_handle = (
         db.get_user_public_handle(payload.receiverId)
         if hasattr(db, "get_user_public_handle")
@@ -470,18 +481,18 @@ def create_tip(
 
 
 @app.post("/tips/{tip_id}/helpful")
-def vote_tip_helpful(tip_id: str):
-    tip = get_store().vote_tip_helpful(tip_id)
+def vote_tip_helpful(tip_id: str, user: UserPublic = Depends(require_user)):
+    tip = get_store().vote_tip_helpful(tip_id, user.userId)
     if not tip:
         raise HTTPException(status_code=404, detail="Tip not found")
     return tip.model_dump()
 
 
 @app.post("/tips/{tip_id}/dislike")
-def dislike_tip(tip_id: str):
+def dislike_tip(tip_id: str, user: UserPublic = Depends(require_user)):
     db = get_store()
     if hasattr(db, "dislike_tip"):
-        res = db.dislike_tip(tip_id)
+        res = db.dislike_tip(tip_id, user.userId)
         if not res:
             raise HTTPException(status_code=404, detail="Tip not found")
         return res

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Ban, CheckCircle2, LogOut, ShieldCheck, User } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
@@ -10,6 +10,14 @@ export function ProfilePage() {
   const [safeContact, setSafeContact] = useState(user?.safeContact || '');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setDisplayName(user.displayName || '');
+    setTravellerTag(user.travellerTag || '');
+    setSafeContact(user.safeContact || '');
+  }, [user]);
 
   if (!user) {
     return (
@@ -28,9 +36,12 @@ export function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     setSavedNotice('');
+    setSaveError('');
     try {
       await updateProfile({ displayName, travellerTag, safeContact });
       setSavedNotice('Changes saved.');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not update profile.');
     } finally {
       setSaving(false);
     }
@@ -68,6 +79,9 @@ export function ProfilePage() {
             <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-success)]">
               <CheckCircle2 className="size-3.5" /> {savedNotice}
             </p>
+          )}
+          {saveError && (
+            <p className="text-xs font-medium text-[var(--color-danger)]">{saveError}</p>
           )}
 
           <div>

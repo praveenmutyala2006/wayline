@@ -489,11 +489,16 @@ export function PlannerPage() {
                           <button
                             type="button"
                             onClick={async () => {
-                              setActiveJourney(j);
-                              setLegs(j.legs);
-                              setTravelDate(j.travelDate);
-                              const m = await waylineApi.getMatches(j.journeyId, 45, delayMinutes);
-                              setMatches(m);
+                              setFormError('');
+                              try {
+                                setActiveJourney(j);
+                                setLegs(j.legs);
+                                setTravelDate(j.travelDate);
+                                const m = await waylineApi.getMatches(j.journeyId, 45, delayMinutes);
+                                setMatches(m);
+                              } catch (err) {
+                                setFormError(err instanceof Error ? err.message : 'Could not load matches.');
+                              }
                             }}
                             className="rounded-lg border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-2.5 py-1 font-medium text-[var(--color-fg)] hover:border-[var(--color-accent)]"
                           >
@@ -541,9 +546,15 @@ export function PlannerPage() {
                     <button
                       key={min}
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         setDelayMinutes(min);
-                        if (user) runSaveAndMatch(min);
+                        if (!user || !activeJourney) return;
+                        try {
+                          const m = await waylineApi.getMatches(activeJourney.journeyId, 45, min);
+                          setMatches(m);
+                        } catch (err) {
+                          setFormError(err instanceof Error ? err.message : 'Could not recalculate matches.');
+                        }
                       }}
                       className={`rounded-lg px-2.5 py-1 font-mono font-medium ${
                         delayMinutes === min

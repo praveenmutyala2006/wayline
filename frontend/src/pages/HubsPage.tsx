@@ -88,18 +88,28 @@ export function HubsPage() {
   const externalLinks = filtered.filter((t) => t.sourceType === 'external');
 
   const handleUpvote = async (tipId: string) => {
+    if (!user) {
+      setError('Sign in to mark a tip helpful.');
+      return;
+    }
+    setError('');
     setPoppedTipId(tipId);
     setTimeout(() => setPoppedTipId((prev) => (prev === tipId ? null : prev)), 400);
     try {
       const updated = await waylineApi.voteTipHelpful(tipId);
       setTips((prev) => prev.map((t) => (t.tipId === tipId ? updated : t)));
-    } catch {
-      // ignore
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update vote.');
     }
   };
 
   const handleDislike = async (tipId: string) => {
+    if (!user) {
+      setError('Sign in to flag a tip.');
+      return;
+    }
     if (votedDownIds.includes(tipId)) return;
+    setError('');
     setVotedDownIds((prev) => [...prev, tipId]);
     try {
       const res = await waylineApi.dislikeTip(tipId);
@@ -107,8 +117,8 @@ export function HubsPage() {
         setTips((prev) => prev.filter((t) => t.tipId !== tipId));
         setNotice('Tip removed after community feedback.');
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not flag tip.');
     }
   };
 
@@ -296,10 +306,13 @@ export function HubsPage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {externalLinks.map((ext) => (
+            {externalLinks.map((ext) => {
+              const safeHref =
+                ext.externalUrl && /^https?:\/\//i.test(ext.externalUrl) ? ext.externalUrl : '#';
+              return (
               <a
                 key={ext.tipId}
-                href={ext.externalUrl || '#'}
+                href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="depth relative flex items-start justify-between gap-3 rounded-[14px] bg-[var(--color-surface)] p-4 hover:border-[var(--color-accent)] transition-colors"
@@ -316,7 +329,8 @@ export function HubsPage() {
                 </div>
                 <ExternalLink className="size-4 shrink-0 text-[var(--color-muted)] mt-1" />
               </a>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

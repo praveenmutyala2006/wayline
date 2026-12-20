@@ -404,6 +404,8 @@ class DynamoDBStore:
         item = self.connections_table.get_item(Key={"connectionId": f"SHARE#{share_id}"}).get("Item")
         if not item:
             return None
+        if item["expiresAt"] <= datetime.now(timezone.utc).isoformat():
+            return None
         return {
             "shareId": item["shareId"],
             "journeyId": item["journeyId"],
@@ -441,12 +443,19 @@ class DynamoDBStore:
         self.tips_table.put_item(Item=tip.model_dump())
         return tip
 
-    def vote_tip_helpful(self, tip_id: str) -> Optional[TravelTip]:
+    def vote_tip_helpful(self, tip_id: str, user_id: Optional[str] = None) -> Optional[TravelTip]:
         resp = self.tips_table.scan(FilterExpression=Attr("tipId").eq(tip_id))
         items = resp.get("Items", [])
-        if not items:
+        if not items or items[0].get("isHidden"):
             return None
         item = items[0]
+        if user_id:
+            vote_key = f"TIPVOTE#{user_id}#{tip_id}"
+            if self.connections_table.get_item(Key={"connectionId": vote_key}).get("Item"):
+                return TravelTip(**item)
+            self.connections_table.put_item(
+                Item={"connectionId": vote_key, "recordType": "TIPVOTE", "userId": user_id, "tipId": tip_id, "vote": "helpful"}
+            )
         new_count = int(item.get("helpfulCount", 0)) + 1
         self.tips_table.update_item(
             Key={"locationId": item["locationId"], "tipId": tip_id},
@@ -456,12 +465,19 @@ class DynamoDBStore:
         item["helpfulCount"] = new_count
         return TravelTip(**item)
 
-    def dislike_tip(self, tip_id: str) -> Optional[dict]:
+    def dislike_tip(self, tip_id: str, user_id: Optional[str] = None) -> Optional[dict]:
         resp = self.tips_table.scan(FilterExpression=Attr("tipId").eq(tip_id))
         items = resp.get("Items", [])
         if not items:
             return None
         item = items[0]
+        if user_id:
+            vote_key = f"TIPVOTE#{user_id}#{tip_id}"
+            if self.connections_table.get_item(Key={"connectionId": vote_key}).get("Item"):
+                return {"tipId": tip_id, "removed": bool(item.get("isHidden"))}
+            self.connections_table.put_item(
+                Item={"connectionId": vote_key, "recordType": "TIPVOTE", "userId": user_id, "tipId": tip_id, "vote": "dislike"}
+            )
         new_dc = int(item.get("dislikeCount", 0)) + 1
         likes = int(item.get("helpfulCount", 0))
         should_hide = (likes > 0 and new_dc > likes * 0.6) or (likes == 0 and new_dc >= 2)

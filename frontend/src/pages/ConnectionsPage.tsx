@@ -40,13 +40,19 @@ export function ConnectionsPage() {
   const [messagesByConn, setMessagesByConn] = useState<Record<string, ChatMessage[]>>({});
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const respond = async (
     connectionId: string,
     status: 'accepted' | 'declined' | 'queued' | 'withdrawn' | 'disconnected'
   ) => {
-    await waylineApi.updateConnection(connectionId, status);
-    await refreshConnections();
+    setActionError('');
+    try {
+      await waylineApi.updateConnection(connectionId, status);
+      await refreshConnections();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update connection.');
+    }
   };
 
   useEffect(() => {
@@ -61,6 +67,7 @@ export function ConnectionsPage() {
     e.preventDefault();
     if (!draft.trim()) return;
     setSending(true);
+    setActionError('');
     try {
       const msg = await waylineApi.sendMessage(connectionId, draft.trim());
       setMessagesByConn((prev) => ({
@@ -68,6 +75,8 @@ export function ConnectionsPage() {
         [connectionId]: [...(prev[connectionId] || []), msg],
       }));
       setDraft('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not send message.');
     } finally {
       setSending(false);
     }
@@ -110,6 +119,12 @@ export function ConnectionsPage() {
           ))}
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-[12px] border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-4 py-3 text-xs text-[var(--color-danger)]">
+          {actionError}
+        </div>
+      )}
 
       {user && acceptedSentCount > 0 && tab !== 'connected' && (
         <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[var(--color-success)]/40 bg-[var(--color-success)]/10 px-4 py-3 text-xs text-[var(--color-success)]">

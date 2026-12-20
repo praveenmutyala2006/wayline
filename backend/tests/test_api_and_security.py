@@ -261,7 +261,7 @@ def test_three_way_handshake_queue_chat_and_safety_share(tmp_path: Path):
             "receiverId": rohan["user"]["userId"],
             "receiverName": rohan["user"]["displayName"],
             "journeyId": jid,
-            "targetJourneyId": "j_seed_rohan",
+            "targetJourneyId": "journey_seed_2",
             "matchedSegment": {
                 "from": "Kochi",
                 "to": "Kayamkulam",
@@ -451,8 +451,13 @@ def test_tip_validation_and_dislike_autohide(tmp_path: Path):
     assert tip["authorName"] == "@blue_elephant"
     assert "dislikeCount" not in tip
 
-    # Starts with 1 like; 1 dislike is > 60% of 1 (1 > 0.6), so auto-removed
-    dis = client.post(f"/tips/{tip['tipId']}/dislike")
+    # Unauthenticated dislike/helpful must be rejected
+    assert client.post(f"/tips/{tip['tipId']}/dislike").status_code == 401
+    assert client.post(f"/tips/{tip['tipId']}/helpful").status_code == 401
+
+    # Authenticated dislike by another user (rohan) -> starts with 1 like; 1 dislike > 60% of 1, so auto-removed
+    rohan = client.post("/auth/login", json={"email": "rohan@wayline.demo", "password": "wayline-demo-2026"}).json()
+    dis = client.post(f"/tips/{tip['tipId']}/dislike", headers={"Authorization": f"Bearer {rohan['token']}"})
     assert dis.status_code == 200
     assert dis.json()["removed"] is True
 

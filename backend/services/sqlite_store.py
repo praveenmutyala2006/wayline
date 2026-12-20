@@ -30,6 +30,7 @@ from services.route_registry import normalize_location
 from services.seed_data import get_seed_journeys, get_seed_tips
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "wayline.db"
+_DEV_EPHEMERAL_SECRET = secrets.token_bytes(32)
 
 
 class SQLiteStore:
@@ -141,6 +142,13 @@ class SQLiteStore:
                     createdAt TEXT NOT NULL,
                     expiresAt TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS tip_votes (
+                    userId TEXT NOT NULL,
+                    tipId TEXT NOT NULL,
+                    vote TEXT NOT NULL,
+                    PRIMARY KEY (userId, tipId)
+                );
                 """
             )
             for stmt in (
@@ -166,7 +174,12 @@ class SQLiteStore:
         return f"{s}${dk.hex()}"
 
     def _token_secret(self) -> bytes:
-        return os.getenv("WAYLINE_TOKEN_SECRET", "wayline-winter-hacks-2026-hmac-key").encode("utf-8")
+        env_secret = os.getenv("WAYLINE_TOKEN_SECRET")
+        if env_secret:
+            return env_secret.encode("utf-8")
+        if os.getenv("AWS_LAMBDA_FUNCTION_NAME") or os.getenv("USE_DYNAMODB", "").lower() == "true":
+            raise RuntimeError("WAYLINE_TOKEN_SECRET must be set in production.")
+        return _DEV_EPHEMERAL_SECRET
 
     def _issue_token(self, user: UserPublic) -> str:
         payload = user.model_dump()
@@ -811,12 +824,27 @@ class SQLiteStore:
             )
         return tip
 
-    def vote_tip_helpful(self, tip_id: str) -> Optional[TravelTip]:
+    def vote_tip_helpful(self, tip_id: str, user_id: Optional[str] = None) -> Optional[TravelTip]:
         with self._connect() as conn:
-            conn.execute(
-                "UPDATE tips SET helpfulCount = helpfulCount + 1 WHERE tipId = ?",
-                (tip_id,),
-            )
+            if user_id:
+                existing_vote = conn.execute(
+                    "SELECT vote FROM tip_votes WHERE userId = ? AND tipId = ?",
+                    (user_id, tip_id),
+                ).fetchone()
+                if not existing_vote:
+                    conn.execute(
+                        "INSERT INTO tip_votes (userId, tipId, vote) VALUES (?, ?, 'helpful')",
+                        (user_id, tip_id),
+                    )
+                    conn.execute(
+                        "UPDATE tips SET helpfulCount = helpfulCount + 1 WHERE tipId = ?",
+                        (tip_id,),
+                    )
+            else:
+                conn.execute(
+                    "UPDATE tips SET helpfulCount = helpfulCount + 1 WHERE tipId = ?",
+                    (tip_id,),
+                )
             row = conn.execute("SELECT * FROM tips WHERE tipId = ? AND COALESCE(isHidden, 0) = 0", (tip_id,)).fetchone()
             if not row:
                 return None
@@ -836,11 +864,22 @@ class SQLiteStore:
                 externalUrl=row["externalUrl"] if "externalUrl" in row.keys() else None,
             )
 
-    def dislike_tip(self, tip_id: str) -> Optional[dict]:
+    def dislike_tip(self, tip_id: str, user_id: Optional[str] = None) -> Optional[dict]:
         with self._connect() as conn:
-            row = conn.execute("SELECT helpfulCount, COALESCE(dislikeCount, 0) AS dc FROM tips WHERE tipId = ?", (tip_id,)).fetchone()
+            row = conn.execute("SELECT helpfulCount, COALESCE(dislikeCount, 0) AS dc, COALESCE(isHidden, 0) AS ih FROM tips WHERE tipId = ?", (tip_id,)).fetchone()
             if not row:
                 return None
+            if user_id:
+                existing_vote = conn.execute(
+                    "SELECT vote FROM tip_votes WHERE userId = ? AND tipId = ?",
+                    (user_id, tip_id),
+                ).fetchone()
+                if existing_vote:
+                    return {"tipId": tip_id, "removed": bool(row["ih"])}
+                conn.execute(
+                    "INSERT INTO tip_votes (userId, tipId, vote) VALUES (?, ?, 'dislike')",
+                    (user_id, tip_id),
+                )
             new_dc = int(row["dc"]) + 1
             likes = int(row["helpfulCount"])
             should_hide = (likes > 0 and new_dc > likes * 0.6) or (likes == 0 and new_dc >= 2)
@@ -911,6 +950,8 @@ class SQLiteStore:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM safety_shares WHERE shareId = ?", (share_id,)).fetchone()
             if not row:
+                return None
+            if row["expiresAt"] <= datetime.now(timezone.utc).isoformat():
                 return None
             return {
                 "shareId": row["shareId"],
