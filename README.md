@@ -92,7 +92,7 @@ npm run dev
 
 - **Backend:** 16/16 automated tests pass (`pytest -v`), covering sign-in, 18+ age check, privacy rules, encrypted chat key exchange, nearby places fallback, tip checks, 2,000 random match tests, and a 500-trip speed test.
 - **Frontend:** Type check passes, `oxlint` has 0 errors (15 warnings), and `npm audit` shows 0 vulnerabilities.
-- **GitHub Actions:** Runs tests, type check, lint, security check, and build on every push to `main`.
+- **GitHub Actions:** Runs tests, type check, lint, security check, and build on every push to `main`
 
 ---
 
