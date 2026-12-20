@@ -39,7 +39,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(errText || `HTTP ${res.status}`);
+    let message = `Request failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(errText);
+      if (parsed?.detail) message = String(parsed.detail);
+    } catch {
+      if (errText) message = errText;
+    }
+    throw new Error(message);
   }
   return res.json() as Promise<T>;
 }
