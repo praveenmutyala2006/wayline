@@ -75,22 +75,38 @@ npm run dev
 
 ---
 
+## Documentation
+
+Written in a straightforward, decision-first style so anyone reviewing the repo can follow what we built, what we ruled out, and what's next:
+
+- [docs/problem-and-research.md](docs/problem-and-research.md) — Where the idea came from, existing tools compared, loopholes spotted early (privacy, why we skipped karma/ratings, cold start, fake tips), and what we decided.
+- [docs/architecture.md](docs/architecture.md) — System layout, DynamoDB vs. SQLite storage, and boundaries that matter.
+- [docs/api-contracts.md](docs/api-contracts.md) — All auth, trip, matching, connection, E2EE key exchange, and nearby-hub endpoints.
+- [docs/matching-and-privacy.md](docs/matching-and-privacy.md) — Partial-route matching, mutual-consent identity lock, client-side E2EE (`ECDH P-256 + AES-GCM`), and AWS safeguards.
+- [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) — Verified checks, pre-release audit fixes, tools not run locally, and known limitations / next steps.
+
+---
+
 ## Testing
 
-- **Backend (`pytest`):** 15/15 tests passing — covering auth, 18+ DOB gates, IDOR & block enforcement, mutual-consent privacy lock, tip validation & auto-hide, and 2,000-iteration randomized matching + 500-candidate scale benchmarks.
-- **Frontend:** `oxlint` (0 errors) and `tsc -b && vite build` clean.
+- **Backend (`pytest -v`):** 16/16 tests passing — covering auth, 18+ DOB gates, returning Google sign-in, IDOR & block enforcement, mutual-consent privacy lock, E2EE key exchange, `/hubs/nearby` fallback, tip validation & auto-hide, and 2,000-iteration randomized matching + 500-candidate scale benchmarks.
+- **Frontend:** `oxlint` (0 errors, 15 warnings), `tsc -b --noEmit` (exit `0`), and `npm audit` (0 vulnerabilities).
+- **CI:** `.github/workflows/ci.yml` runs backend tests and frontend type check / lint / audit / build on every push and PR to `main`.
 
 ---
 
 ## Tech stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Lenis, GSAP, Three.js, COBE, Vanta.js, Lucide Icons, self-hosted `Manrope` and `JetBrains Mono`, Web Crypto API (ECDH P-256 + AES-GCM).
-- **Backend & Cloud:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS SAM, API Gateway, Lambda, DynamoDB, Amplify Hosting, OpenStreetMap Overpass API.
+- **Backend & Cloud:** Python 3.13, FastAPI, Pydantic, Mangum, Boto3, Pytest, AWS SAM, API Gateway (CORS restricted + throttling), Lambda, DynamoDB, Amplify Hosting, OpenStreetMap Overpass API.
 
 ---
 
-## Production Roadmap
+## What's Next
 
-- **Cold-Start & Single-Player Utility:** Wayline delivers immediate value even with zero matches via radius-based transfer hub guides, OpenStreetMap nearby places, and delay re-matching, while targeting high-density university and commuter corridors first to build route liquidity.
-- **Trust & Verification Beyond Self-Attestation:** Next milestone adds optional verified `.edu` / corporate email badges, phone OTP verification, and live station check-ins without exposing personal names or numbers prior to mutual consent.
-- **Real-Time Transit Schedules:** Integrate live rail/flight/bus feed APIs (e.g., GTFS / aviation & rail status feeds) so service numbers and delay adjustments auto-populate instead of relying on manual entry.
+See [docs/roadmap-and-testing.md](docs/roadmap-and-testing.md) for the full list. Main priorities after the hackathon:
+- Replace remaining DynamoDB `.scan()` calls with GSIs before scaling up.
+- Move E2EE private keys from `localStorage` to non-extractable `IndexedDB` `CryptoKey` and add CSP headers.
+- Launch corridor-by-corridor (university & commuter routes) to solve cold-start liquidity.
+- Add optional `.edu` / work email and phone OTP verification badges without exposing names before acceptance.
+- Connect live GTFS / rail / flight schedule feeds so service numbers and delays auto-fill.
