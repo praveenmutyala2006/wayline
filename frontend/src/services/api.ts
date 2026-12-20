@@ -101,6 +101,8 @@ export const waylineApi = {
     credential: string;
     dob: string;
     confirmAdult: boolean;
+    publicHandle?: string;
+    safeContact?: string;
   }) =>
     request<AuthResponse>('/auth/google', {
       method: 'POST',
@@ -120,6 +122,7 @@ export const waylineApi = {
     }),
   me: () => request<UserPublic>('/auth/me'),
   updateProfile: (payload: {
+    publicHandle?: string;
     displayName?: string;
     travellerTag?: string;
     safeContact?: string;

@@ -66,8 +66,10 @@ export function AuthPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Official Google OAuth credential waiting for 18+ DOB check
+  // Official Google OAuth credential waiting for 18+ DOB & @tag setup
   const [pendingGoogleCredential, setPendingGoogleCredential] = useState<string | null>(null);
+  const [gHandle, setGHandle] = useState('');
+  const [gPhone, setGPhone] = useState('');
   const [gDob, setGDob] = useState('');
   const [gConfirmAdult, setGConfirmAdult] = useState(false);
   const [gError, setGError] = useState('');
@@ -209,6 +211,10 @@ export function AuthPage() {
     e.preventDefault();
     if (!pendingGoogleCredential) return;
     setGError('');
+    if (gPhone.trim() && !isValidPhone(gPhone)) {
+      setGError('Enter a valid phone number (10 digits or +country code, e.g. +91 98765 43210).');
+      return;
+    }
     const computedAge = computeAgeFromDob(gDob);
     if (computedAge === null || computedAge < 18 || !gConfirmAdult) {
       setGError('Enter your date of birth and confirm you are 18 or older.');
@@ -220,6 +226,8 @@ export function AuthPage() {
         credential: pendingGoogleCredential,
         dob: gDob,
         confirmAdult: gConfirmAdult,
+        publicHandle: gHandle.trim() || undefined,
+        safeContact: gPhone.trim() || undefined,
       });
       setPendingGoogleCredential(null);
       navigate('/plan');
@@ -523,16 +531,55 @@ export function AuthPage() {
             className="w-full max-w-sm rounded-[16px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] p-6 shadow-xl space-y-4"
           >
             <h2 id="google-dob-title" className="text-base font-semibold text-[var(--color-fg)]">
-              Verify age (18+)
+              Finish setting up your profile
             </h2>
             <p className="text-xs text-[var(--color-muted)]">
-              Google Sign-In verified your email. Enter your date of birth to confirm you are 18 or older.
+              Choose your public pseudonym <span className="font-mono">@tag</span> and verify you are 18 or older. You can edit your <span className="font-mono">@tag</span> anytime in Profile.
             </p>
             {gError && (
               <p className="rounded-lg bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger)]">
                 {gError}
               </p>
             )}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-mono text-[11px] uppercase text-[var(--color-faint)]">
+                  Public @tag
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await waylineApi.suggestHandle();
+                      if (res.suggestions?.[0]) setGHandle(res.suggestions[0]);
+                    } catch {
+                      setGHandle(FALLBACK_TAGS[Math.floor(Math.random() * FALLBACK_TAGS.length)]);
+                    }
+                  }}
+                  className="font-mono text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                >
+                  Suggest tag
+                </button>
+              </div>
+              <input
+                value={gHandle}
+                onChange={(e) => setGHandle(e.target.value)}
+                placeholder="@blue_elephant24 (optional)"
+                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
+                Phone number (hidden until mutual accept)
+              </label>
+              <input
+                type="tel"
+                value={gPhone}
+                onChange={(e) => setGPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 text-sm font-mono"
+              />
+            </div>
             <div className="flex items-center justify-between gap-2">
               <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)]">
                 Date of birth

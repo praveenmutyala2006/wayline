@@ -64,8 +64,11 @@ interface WaylineContextValue {
     credential: string;
     dob: string;
     confirmAdult: boolean;
+    publicHandle?: string;
+    safeContact?: string;
   }) => Promise<void>;
   updateProfile: (payload: {
+    publicHandle?: string;
     displayName?: string;
     travellerTag?: string;
     safeContact?: string;
@@ -193,6 +196,8 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
     credential: string;
     dob: string;
     confirmAdult: boolean;
+    publicHandle?: string;
+    safeContact?: string;
   }) => {
     const auth = await waylineApi.googleAuth(payload);
     setAuthToken(auth.token);
@@ -205,6 +210,7 @@ export const WaylineProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateProfile = async (payload: {
+    publicHandle?: string;
     displayName?: string;
     travellerTag?: string;
     safeContact?: string;

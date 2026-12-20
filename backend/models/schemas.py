@@ -213,10 +213,36 @@ class UserSignup(BaseModel):
         return f"@{cleaned}"
 
 
+def _normalize_handle(v: Optional[str]) -> Optional[str]:
+    if v is None or not v.strip():
+        return None
+    cleaned = v.strip().lstrip("@").lower()
+    if not re.match(r"^[a-z0-9_]{3,24}$", cleaned):
+        raise ValueError("Handle must be 3-24 characters (letters, numbers, underscores).")
+    return f"@{cleaned}"
+
+
 class GoogleAuthRequest(BaseModel):
     credential: str
     dob: str
     confirmAdult: bool = False
+    publicHandle: Optional[str] = Field(default=None, max_length=32)
+    safeContact: Optional[str] = Field(default=None, max_length=120)
+
+    @field_validator("publicHandle")
+    @classmethod
+    def _validate_google_handle(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_handle(v)
+
+    @field_validator("safeContact")
+    @classmethod
+    def _validate_google_phone(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        digits = re.sub(r"[\s\-()]", "", v.strip())
+        if not re.match(r"^\+?[1-9]\d{9,14}$", digits):
+            raise ValueError("Enter a valid phone number (10 digits or +country code, e.g. +91 98765 43210).")
+        return digits
 
 
 class GoogleAgeVerifyRequest(BaseModel):
@@ -224,9 +250,15 @@ class GoogleAgeVerifyRequest(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
+    publicHandle: Optional[str] = Field(default=None, max_length=32)
     displayName: Optional[str] = None
     travellerTag: Optional[str] = None
     safeContact: Optional[str] = None
+
+    @field_validator("publicHandle")
+    @classmethod
+    def _validate_profile_handle(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_handle(v)
 
     @field_validator("safeContact")
     @classmethod

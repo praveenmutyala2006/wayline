@@ -189,16 +189,20 @@ def google_auth(payload: GoogleAuthRequest):
     adj = random.choice(_HANDLE_ADJECTIVES)
     noun = random.choice(_HANDLE_NOUNS)
     num = random.randint(10, 99)
-    handle = f"@{adj}_{noun}{num}"
+    handle = payload.publicHandle or f"@{adj}_{noun}{num}"
+    contact = payload.safeContact or f"Wayline handle: {handle} (update phone in Profile)"
     db = get_store()
     if hasattr(db, "google_auth_user"):
-        return db.google_auth_user(
-            email=info["email"],
-            display_name=info.get("name") or info["email"].split("@")[0],
-            age=age,
-            public_handle=handle,
-            safe_contact=f"Wayline handle: {handle} (update contact in Profile)",
-        ).model_dump()
+        try:
+            return db.google_auth_user(
+                email=info["email"],
+                display_name=info.get("name") or info["email"].split("@")[0],
+                age=age,
+                public_handle=handle,
+                safe_contact=contact,
+            ).model_dump()
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
     raise HTTPException(status_code=501, detail="Google sign-in not supported on this store.")
 
 
@@ -258,14 +262,18 @@ def me(user: UserPublic = Depends(require_user)):
 def update_me(payload: ProfileUpdate, user: UserPublic = Depends(require_user)):
     db = get_store()
     if hasattr(db, "update_user_profile"):
-        updated = db.update_user_profile(
-            user.userId,
-            display_name=payload.displayName,
-            traveller_tag=payload.travellerTag,
-            safe_contact=payload.safeContact,
-        )
-        if updated:
-            return updated.model_dump()
+        try:
+            updated = db.update_user_profile(
+                user.userId,
+                public_handle=payload.publicHandle,
+                display_name=payload.displayName,
+                traveller_tag=payload.travellerTag,
+                safe_contact=payload.safeContact,
+            )
+            if updated:
+                return updated.model_dump()
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
     return user.model_dump()
 
 

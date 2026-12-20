@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Ban, CheckCircle2, LogOut, ShieldCheck, User } from 'lucide-react';
+import { Ban, CheckCircle2, LogOut, RefreshCw, ShieldCheck, User } from 'lucide-react';
 import { useWayline } from '../context/WaylineContext';
+import { waylineApi } from '../services/api';
 
 export function ProfilePage() {
   const navigate = useNavigate();
   const { user, updateProfile, blockedUserIds, unblockUser, logout, savedJourneys, connections } = useWayline();
+  const [publicHandle, setPublicHandle] = useState(user?.publicHandle || '');
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [travellerTag, setTravellerTag] = useState(user?.travellerTag || '');
   const [safeContact, setSafeContact] = useState(user?.safeContact || '');
@@ -15,6 +17,7 @@ export function ProfilePage() {
 
   useEffect(() => {
     if (!user) return;
+    setPublicHandle(user.publicHandle || '');
     setDisplayName(user.displayName || '');
     setTravellerTag(user.travellerTag || '');
     setSafeContact(user.safeContact || '');
@@ -39,7 +42,16 @@ export function ProfilePage() {
     setSavedNotice('');
     setSaveError('');
     try {
-      await updateProfile({ displayName, travellerTag, safeContact });
+      const payload: {
+        publicHandle?: string;
+        displayName?: string;
+        travellerTag?: string;
+        safeContact?: string;
+      } = { publicHandle, displayName, travellerTag };
+      if (safeContact.trim() !== (user.safeContact || '')) {
+        payload.safeContact = safeContact;
+      }
+      await updateProfile(payload);
       setSavedNotice('Changes saved.');
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Could not update profile.');
@@ -86,13 +98,30 @@ export function ProfilePage() {
           )}
 
           <div>
-            <label className="block font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-              Public pseudonym (shown to everyone)
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-mono text-[11px] uppercase text-[var(--color-faint)]">
+                Public pseudonym @tag (editable)
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await waylineApi.suggestHandle();
+                    if (res.suggestions?.[0]) setPublicHandle(res.suggestions[0]);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+              >
+                <RefreshCw className="size-3" /> Suggest tag
+              </button>
+            </div>
             <input
-              disabled
-              value={user.publicHandle || ''}
-              className="w-full rounded-[10px] border border-[var(--color-line)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-sm text-[var(--color-muted)]"
+              required
+              value={publicHandle}
+              onChange={(e) => setPublicHandle(e.target.value)}
+              className="w-full rounded-[10px] border border-[var(--color-line-strong)] bg-[var(--color-surface-2)] px-3 py-2 font-mono text-sm text-[var(--color-fg)]"
             />
           </div>
 

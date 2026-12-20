@@ -740,6 +740,7 @@ class SQLiteStore:
     def update_user_profile(
         self,
         user_id: str,
+        public_handle: Optional[str] = None,
         display_name: Optional[str] = None,
         traveller_tag: Optional[str] = None,
         safe_contact: Optional[str] = None,
@@ -748,19 +749,31 @@ class SQLiteStore:
             row = conn.execute("SELECT * FROM users WHERE userId = ?", (user_id,)).fetchone()
             if not row:
                 return None
+            current_handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
+            new_handle = current_handle
+            if public_handle and public_handle.strip():
+                cand = f"@{public_handle.strip().lstrip('@').lower()}"
+                if cand != current_handle:
+                    taken = conn.execute("SELECT userId FROM users WHERE publicHandle = ? AND userId != ?", (cand, user_id)).fetchone()
+                    if taken:
+                        raise ValueError(f"Public handle {cand} is already taken.")
+                    new_handle = cand
             new_name = display_name.strip() if display_name and display_name.strip() else row["displayName"]
             new_tag = traveller_tag.strip() if traveller_tag and traveller_tag.strip() else row["travellerTag"]
             new_contact = safe_contact.strip() if safe_contact and safe_contact.strip() else row["safeContact"]
             conn.execute(
-                "UPDATE users SET displayName = ?, travellerTag = ?, safeContact = ? WHERE userId = ?",
-                (new_name, new_tag, new_contact, user_id),
+                "UPDATE users SET publicHandle = ?, displayName = ?, travellerTag = ?, safeContact = ? WHERE userId = ?",
+                (new_handle, new_name, new_tag, new_contact, user_id),
             )
-            handle = row["publicHandle"] if "publicHandle" in row.keys() and row["publicHandle"] else f"@{row['email'].split('@')[0]}"
+            conn.execute(
+                "UPDATE journeys SET publicHandle = ? WHERE userId = ?",
+                (new_handle, user_id),
+            )
             return UserPublic(
                 userId=row["userId"],
                 email=row["email"],
                 displayName=new_name,
-                publicHandle=handle,
+                publicHandle=new_handle,
                 travellerTag=new_tag,
                 safeContact=new_contact,
             )

@@ -331,6 +331,7 @@ class DynamoDBStore:
     def update_user_profile(
         self,
         user_id: str,
+        public_handle: Optional[str] = None,
         display_name: Optional[str] = None,
         traveller_tag: Optional[str] = None,
         safe_contact: Optional[str] = None,
@@ -341,19 +342,39 @@ class DynamoDBStore:
         if not items:
             return None
         row = items[0]
+        current_handle = row.get("publicHandle", f"@{row['email'].split('@')[0]}")
+        new_handle = current_handle
+        if public_handle and public_handle.strip():
+            cand = f"@{public_handle.strip().lstrip('@').lower()}"
+            if cand != current_handle:
+                dup = self.connections_table.scan(
+                    FilterExpression=Attr("recordType").eq("USER") & Attr("publicHandle").eq(cand),
+                ).get("Items", [])
+                if any(d.get("userId") != user_id for d in dup):
+                    raise ValueError(f"Public handle {cand} is already taken.")
+                new_handle = cand
         new_name = display_name.strip() if display_name and display_name.strip() else row["displayName"]
         new_tag = traveller_tag.strip() if traveller_tag and traveller_tag.strip() else row["travellerTag"]
         new_contact = safe_contact.strip() if safe_contact and safe_contact.strip() else row["safeContact"]
         self.connections_table.update_item(
             Key={"connectionId": row["connectionId"]},
-            UpdateExpression="SET displayName = :n, travellerTag = :t, safeContact = :c",
-            ExpressionAttributeValues={":n": new_name, ":t": new_tag, ":c": new_contact},
+            UpdateExpression="SET publicHandle = :h, displayName = :n, travellerTag = :t, safeContact = :c",
+            ExpressionAttributeValues={":h": new_handle, ":n": new_name, ":t": new_tag, ":c": new_contact},
         )
+        # Sync active journeys' publicHandle in DynamoDB
+        if new_handle != current_handle:
+            j_items = self.journeys_table.scan(FilterExpression=Attr("userId").eq(user_id)).get("Items", [])
+            for ji in j_items:
+                self.journeys_table.update_item(
+                    Key={"journeyId": ji["journeyId"]},
+                    UpdateExpression="SET publicHandle = :h",
+                    ExpressionAttributeValues={":h": new_handle},
+                )
         return UserPublic(
             userId=row["userId"],
             email=row["email"],
             displayName=new_name,
-            publicHandle=row.get("publicHandle", f"@{row['email'].split('@')[0]}"),
+            publicHandle=new_handle,
             travellerTag=new_tag,
             safeContact=new_contact,
         )
