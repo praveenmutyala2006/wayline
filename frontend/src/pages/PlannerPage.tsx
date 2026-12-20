@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Search, Clock, Shield, Share2, Users, Wallet, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Search, Clock, Share2, Users, Wallet, ArrowLeft } from 'lucide-react';
 import { useWayline, DEFAULT_LEGS } from '../context/WaylineContext';
 import type { JourneyLeg, MatchResult, SafetyShare, TransportMode } from '../types/wayline';
 import { waylineApi } from '../services/api';
@@ -61,7 +61,7 @@ export function PlannerPage() {
   const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState('');
-  const [radiusKm, setRadiusKm] = useState(50);
+  const [timeFlexibility, setTimeFlexibility] = useState(45);
   const [budgetMax, setBudgetMax] = useState(1500);
   const [companionsNeeded, setCompanionsNeeded] = useState('1–2');
   const [safetyShare, setSafetyShare] = useState<SafetyShare | null>(null);
@@ -126,16 +126,16 @@ export function PlannerPage() {
         destination: shiftedLegs[shiftedLegs.length - 1].to,
         travelDate,
         confirmAdult: isAdultConfirmed,
-        radiusKm,
+        radiusKm: 50,
         budgetMax,
-        maxWaitMinutes: 60,
+        maxWaitMinutes: timeFlexibility,
         companionsMin: cMin || 1,
         companionsMax: cMax || cMin || 2,
         legs: shiftedLegs,
       });
 
       setActiveJourney(created);
-      const foundMatches = await waylineApi.getMatches(created.journeyId, 45, effectiveDelay);
+      const foundMatches = await waylineApi.getMatches(created.journeyId, timeFlexibility, effectiveDelay);
       setMatches(foundMatches);
       await refreshJourneys();
       setStatusMessage(
@@ -366,20 +366,31 @@ export function PlannerPage() {
           <div className="depth relative grid gap-4 rounded-[16px] bg-[var(--color-surface)] p-4 sm:grid-cols-3">
             <div>
               <label className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--color-faint)] mb-1">
-                <Shield className="size-3 text-[var(--color-success)]" /> Pickup radius:{' '}
-                <strong className="text-[var(--color-fg)]">{radiusKm} km</strong>
+                <Clock className="size-3 text-[var(--color-success)]" /> Time flexibility:{' '}
+                <strong className="text-[var(--color-fg)]">±{timeFlexibility} min</strong>
               </label>
               <input
                 type="range"
-                min={10}
-                max={150}
-                step={5}
-                value={radiusKm}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                min={15}
+                max={90}
+                step={15}
+                value={timeFlexibility}
+                onChange={async (e) => {
+                  const nextTol = Number(e.target.value);
+                  setTimeFlexibility(nextTol);
+                  if (user && activeJourney) {
+                    try {
+                      const m = await waylineApi.getMatches(activeJourney.journeyId, nextTol, delayMinutes);
+                      setMatches(m);
+                    } catch {
+                      // ignore
+                    }
+                  }
+                }}
                 className="w-full accent-[var(--color-accent)]"
               />
               <p className="mt-1 text-[11px] text-[var(--color-faint)]">
-                Distance around your hub to meet
+                Max gap between departure times
               </p>
             </div>
 
@@ -494,7 +505,7 @@ export function PlannerPage() {
                                 setActiveJourney(j);
                                 setLegs(j.legs);
                                 setTravelDate(j.travelDate);
-                                const m = await waylineApi.getMatches(j.journeyId, 45, delayMinutes);
+                                const m = await waylineApi.getMatches(j.journeyId, timeFlexibility, delayMinutes);
                                 setMatches(m);
                               } catch (err) {
                                 setFormError(err instanceof Error ? err.message : 'Could not load matches.');
@@ -550,7 +561,7 @@ export function PlannerPage() {
                         setDelayMinutes(min);
                         if (!user || !activeJourney) return;
                         try {
-                          const m = await waylineApi.getMatches(activeJourney.journeyId, 45, min);
+                          const m = await waylineApi.getMatches(activeJourney.journeyId, timeFlexibility, min);
                           setMatches(m);
                         } catch (err) {
                           setFormError(err instanceof Error ? err.message : 'Could not recalculate matches.');
